@@ -11,8 +11,8 @@
 | Принятый SIGNAL ROOM | DONE, #193; desktop/mobile/Telegram, обе темы; регрессия цифрового рубля 0.0.34 и offline отдельно на финальном CI |
 | Cloudflare trial | PASS: activation recovery 49007311037, rollback recovery 49013313134, reactivation 49014104702; original failed runs remain FAILED |
 | Main 0.1.98 | exact commit 7f3f4cdd4de57247e7a851f974fc86f5e3d296f2; quality 49009857846, public 49009857847, runtime 49009857910, tag PASS |
-| 0.1.99 | #220, exact candidate 2aaf301d107061e382f48df5ce9f7650b4f96e48, runtime/public PASS; quality проверяется |
-| Actual Telegram registration and independent readback | WAITING; no registered webhook proven yet |
+| 0.1.99 | #220 integrated; candidate exact CI 49014469302/49014469412/49014469293 PASS, 92/92 pixels identical; main 8bd830888cb0c0a6005f85845652fc3225a459b1, tree 2a9b8640209bbf682439bae310a259445ea0c96b, main push CI/tag pending |
+| Actual Telegram registration and independent readback | WAITING; registration workflow 451442027 active on main, exact push CI/tag required |
 | Real delivery, owner PC off, Russia without VPN | WAITING; C04 separate |
 | Event forms | WAITING, E01/E03 live form and artifact; no fictitious event |
 | Safe repeatable future Worker content update | REVIEW; initial rollout pins exact source/digest, not a general lifecycle |
@@ -40,4 +40,4 @@ Before final merge: version files and changelog, reviewed release notes ONLY aft
 
 ## Publication status
 
-No VERSION change, no release-note file, no tag, no GitHub Release, no Cloudflare or Telegram mutation in this preparation. Open limitations: actual environment rules/immutable setting not accessible through connector, source-only public previous release mutable, actual live acceptance and scope decisions pending.
+Preparation synchronized with main 0.1.99; no VERSION change, no release-note file, no tag, no GitHub Release, no Cloudflare or Telegram mutation in this preparation. Open limitations: actual environment rules/immutable setting not accessible through connector, source-only public previous release mutable, actual live acceptance and scope decisions pending.
