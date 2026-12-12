@@ -36,7 +36,7 @@ function replyTo(update,now=new Date(),eventRegistry=events){
  if(!command)return null;
  let text;
  if(command==='start')text=voice.states.find(s=>s.id===welcome.voiceState).text;
- else if(command==='help')text=voice.help;
+ else if(command==='help')text=voice.help+'\n\nКак пользоваться:\n/start — приветствие и ближайшая встреча.\n/help — эта справка.\n«Лекции и практикум» — главная карта клуба.\n«Лента клуба» — свежие анонсы и материалы.';
  else if(command==='42'&&secret?.status==='implemented-offline'&&secret.publicMenu===false){
   text=secret.response+'\n\nСкрытое достижение: «'+secret.achievement.title+'». Символическое, без денежной ценности; постоянный учёт пока не реализован.';
  }else return null;
@@ -45,12 +45,12 @@ function replyTo(update,now=new Date(),eventRegistry=events){
   if(selected){
    const full='\n\n'+eventMessage(selected);
    const compact='\n\nБлижайшее запланированное мероприятие: '+portal+'#'+selected.event.id;
-   if(text.length+full.length<=4096)text+=full;
+   if(command==='start'&&text.length+full.length<=4096)text+=full;
    else if(text.length+compact.length<=4096)text+=compact;
   }
  }
  const reply={chat_id:m.chat.id,text,link_preview_options:{is_disabled:true}};
- if(command!=='42')reply.reply_markup={inline_keyboard:[[{text:'Лекции и практикум',web_app:{url:portal}}],[{text:'Лента клуба',url:portal+'#feed'}]]};
+ if(command!=='42')reply.reply_markup={inline_keyboard:[[{text:'Лекции и практикум',web_app:{url:portal}}],[{text:'Лента клуба',web_app:{url:portal+'?view=feed'}}]]};
  return reply;
 }
  return {username,publicCommands,portal,replyTo};

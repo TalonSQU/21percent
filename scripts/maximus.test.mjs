@@ -14,8 +14,20 @@ function update(id,text,opts={}){
 test('Public commands use the registered identity and common portal',()=>{
  assert.equal(username,'MaximusMD_bot');assert.deepEqual(publicCommands.map(c=>c.command),['start','help']);
  for(const text of ['/start','/start payload','/help@MaximusMD_bot']){
-  const r=replyTo(update(1,text));assert.ok(r.text);assert.equal(r.reply_markup.inline_keyboard[0][0].web_app.url,portal);assert.deepEqual(r.reply_markup.inline_keyboard[1],[{text:'Лента клуба',url:portal+'#feed'}]);
+  const r=replyTo(update(1,text));assert.ok(r.text);assert.equal(r.reply_markup.inline_keyboard[0][0].web_app.url,portal);assert.deepEqual(r.reply_markup.inline_keyboard[1],[{text:'Лента клуба',web_app:{url:portal+'?view=feed'}}]);
  }
+});
+test('Start welcomes, help explains navigation without repeating full announcement',()=>{
+ const now=new Date('2026-12-12T12:00:00Z');
+ const e={id:'distinct-event',date:'2026-12-13',dateLabel:'13 декабря',time:'12:00–13:00',timezone:'UTC',venue:'Площадка',title:'Уникальное название встречи',invitation:'Уникальный полный анонс',published:'2026-12-07',status:'planned'};
+ const start=replyTo(update(1,'/start'),now,[e]),help=replyTo(update(2,'/help'),now,[e]);
+ assert.notEqual(start.text,help.text);
+ assert.ok(start.text.includes(e.invitation));assert.ok(!help.text.includes(e.invitation));
+ assert.ok(help.text.includes('Как пользоваться:')&&help.text.includes('/start —')&&help.text.includes('/help —'));
+ assert.ok(help.text.includes(portal+'#'+e.id));
+ assert.deepEqual(start.reply_markup,help.reply_markup);
+ assert.deepEqual(start.reply_markup.inline_keyboard[1],[{text:'Лента клуба',web_app:{url:portal+'?view=feed'}}]);
+ assert.ok(!help.text.includes('/42'));
 });
 test('MAXIMUS and portal share the same selection and show only published scheduled events',()=>{
  const rows=JSON.parse(readFileSync(new URL('../docs/portal/events.json',import.meta.url),'utf8'));
@@ -27,7 +39,7 @@ test('MAXIMUS and portal share the same selection and show only published schedu
   const r=replyTo(update(1,command),now);
   assert.ok(r.text.length<=4096);
   for(const e of rows)assert.equal(r.text.includes(portal+'#'+e.id),e.id===expected?.id);
-  if(expected){
+  if(expected&&command==='/start'){
    const e=rows.find(x=>x.id===expected.id);
    for(const text of [e.title,e.dateLabel,e.time,e.venue])assert.ok(r.text.includes(text),text);
   }
@@ -50,8 +62,10 @@ test('MAXIMUS prioritizes actual schedule across timezones, excludes terminal an
  for(const [at,id,label] of [['2026-12-13T12:00:00Z','first','Ближайшая встреча'],['2026-12-13T16:30:00Z','first','По расписанию сейчас'],['2026-12-13T17:00:00Z','second','Ближайшая встреча'],['2026-12-13T21:00:00Z',null,null]]){
   const now=new Date(at),r=replyTo(update(1,'/help'),now,rows);
   for(const row of rows)assert.equal(r.text.includes(portal+'#'+row.id),row.id===id);
-  if(label)assert.ok(r.text.includes(label));else assert.ok(!r.text.includes('Ближайшая встреча'));
-  assert.ok(r.text.length<=4096);assert.deepEqual(r.reply_markup.inline_keyboard[1],[{text:'Лента клуба',url:portal+'#feed'}]);
+  if(id)assert.ok(r.text.includes('Ближайшее запланированное мероприятие:'));else assert.ok(!r.text.includes('Ближайшее запланированное мероприятие:'));
+  const greeting=replyTo(update(1,'/start'),now,rows);
+  if(label)assert.ok(greeting.text.includes(label));else assert.ok(!greeting.text.includes('Ближайшая встреча'));
+  assert.ok(r.text.length<=4096);assert.deepEqual(r.reply_markup.inline_keyboard[1],[{text:'Лента клуба',web_app:{url:portal+'?view=feed'}}]);
  }
  assert.equal(JSON.stringify(rows),before);
  const legacy=e('legacy','2026-12-13','12:30–14:30',undefined);

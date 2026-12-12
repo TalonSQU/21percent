@@ -36,3 +36,7 @@
 - [Bot API](https://core.telegram.org/bots/api), [FAQ](https://core.telegram.org/bots/faq): webhook and polling mutually exclusive, queue metadata not proof of actual reply.
 
 Это архитектурное решение и последовательность приёмки, не выполненная реализация U01–U06. Не менять production на основании данного документа.
+
+## Первый live update теперь обязателен для устранения дефекта
+
+12.12.2026 owner reports feed button not opening; /start and /help work but appear alike. This is a product regression blocker, no longer merely future content maintenance. Exact reviewed UX delta: bot/command-core.mjs (web_app ?view=feed, differentiated help); portal/app.mjs (allowlisted query to #feed); tests/docs/CI only, no DO schema, secrets, wrangler changes. Current active deployment remains caa18ae1-18ae-4336-b46a-79b1aba2297d and enabled UUID 2362c7f6-3841-4282-8596-e157ed51a508. New module digest must be independently measured and accepted only after tested upload/deployment. Existing gate intentionally refuses changed module. Do not merge a fake release or relax exact source admission. Need reviewed staged version upload/activation procedure preserving main-only secret boundary; if source is a PR artifact, separate explicit owner authorization and trusted-main verifier (never run untrusted PR code with credentials), or a reviewed pre-publication main strategy with release gate. No mutation until resolved.

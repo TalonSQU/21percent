@@ -2,6 +2,16 @@ import {setupThemeToggle} from './theme-controls.mjs';
 import {VERSION,BASE,resources,projects,categoryNames,selectResources,researchPublications,recentResearch,practiceCalculators,calculatorHref,calculatorCountLabel,selectUpcomingEvent} from './content.mjs?v=0.1.99';
 import {realReturn,reserveCalc,compoundSavings,compareDeposit,annuityLoan,financialGoal,compareSavingsScenarios,checkExerciseAnswer} from './calculations.mjs';
 import {iconPath} from './icon-paths.mjs';
+// A Telegram WebView may supply its own fragment on launch. Use a single
+// allowlisted query entrypoint, then consume it with a real same-origin
+// navigation so CSS :target and native back/forward keep their semantics.
+// The portal does not use or retain Telegram initialization data.
+const entryUrl=new URL(location.href);
+const requestedViews=entryUrl.searchParams.getAll('view');
+if(requestedViews.length===1&&requestedViews[0]==='feed'){
+ entryUrl.search='';entryUrl.hash='feed';
+ location.replace(entryUrl.href);
+}
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;};
 const number=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2,minimumFractionDigits:0});

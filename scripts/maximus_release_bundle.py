@@ -24,6 +24,10 @@ def verify_bundle(directory, version, *, expected=INITIAL_DIGEST):
             "RELEASE_BUNDLE_MODULE_SET_MISMATCH")
     with entries[0].open("rb") as stream:
         actual = module_digest(stream.read(MAX_MODULE_BYTES + 1))
+    # The digest is public build evidence, not a credential. A changed
+    # candidate is still refused until reviewed live rollout proves it.
+    if actual != expected:
+        print("MAXIMUS_UNDEPLOYED_CANDIDATE_SHA256", actual, flush=True)
     require(actual == expected, "RELEASE_BUNDLE_DIGEST_MISMATCH")
     return "REVIEWED_CLOUD_MODULE_MATCH"
 

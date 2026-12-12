@@ -111,6 +111,16 @@ with tempfile.TemporaryDirectory() as tmp:
                 dev.evaluate("localStorage.removeItem('21percent.theme'); true")
                 open_theme("dark")
                 print("PASS: dark default, saved light and dark themes after navigation; invalid value fallback", flush=True)
+                # Same URL emitted by the Telegram WebApp button, including a
+                # synthetic Telegram launch fragment. Never use real initData.
+                for suffix in ("?view=feed", "?view=feed#tgWebAppData=synthetic-fixture"):
+                    dev.call("Page.navigate", url=url + suffix)
+                    wait_for("location.search === '' && location.hash === '#feed' && document.readyState === 'complete' && document.getElementById('feed')?.getBoundingClientRect().width > 0 && document.querySelector('.nav a[href=\\\"#feed\\\"]')?.getAttribute('aria-current') === 'location'", "Telegram feed entry " + suffix)
+                    open_screen("research")
+                    dev.call("Page.reload")
+                    wait_for("location.hash === '#research' && document.readyState === 'complete' && document.getElementById('research')?.getBoundingClientRect().width > 0", "feed entry consumed; reload preserves navigation")
+                open_theme("dark")
+                print("PASS: Telegram query feed route and synthetic launch fragment; normal navigation preserved", flush=True)
                 # Both themes must display all six original-concept emblem sketches on desktop and narrow screens.
                 for theme in ("light", "dark"):
                     dev.evaluate("localStorage.setItem('21percent.theme',"+json.dumps(theme)+"); true")
