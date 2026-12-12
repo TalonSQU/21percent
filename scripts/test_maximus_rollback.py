@@ -4,6 +4,7 @@ from io import BytesIO
 from maximus_deploy import Refuse, WORKER
 from maximus_activate import DEPLOYMENTS, VERSIONS, APPROVED_URL
 from maximus_activation_transport import RollbackCloudflare
+from test_maximus_activation_transport import confirmation_fixture
 from maximus_rollback import rollback_once, guarded_rollback
 from maximus_version_safety import INITIAL_VERSION
 from test_maximus_stage import fixture, TARGET, DIGEST
@@ -122,6 +123,7 @@ class Rollback(unittest.TestCase):
                 requests.append(request)
                 return BytesIO(json.dumps({"success": True, "result": {"id": DEPLOYMENT, **payload}}).encode())
         cf.opener = Opener()
+        confirmation_fixture(cf, INITIAL_VERSION)
         self.assertEqual(cf.create_deployment(DEPLOYMENTS, payload)["result"]["versions"], payload["versions"])
         self.assertEqual(json.loads(requests[0].data), payload)
         for path, body in ((DEPLOYMENTS+"?force=true", payload),
