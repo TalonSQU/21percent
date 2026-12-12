@@ -396,9 +396,11 @@ class MaintenanceTests(unittest.TestCase):
             self.assertEqual(runtime.call_count, 3)
         with patch.object(m, "quality_passed", return_value=True), \
                 patch.object(m, "public_passed", return_value=True), \
-                patch.object(m, "runtime_passed", return_value=True) as runtime:
+                patch.object(m, "runtime_passed", return_value=True) as runtime, \
+                patch.object(m, "release_020_approved", return_value=True) as approval:
             m.require_release_ci("0.2.0", self.sha, self.sha)
             runtime.assert_called_once_with(self.sha)
+            approval.assert_called_once_with(self.sha)
 
     def test_020_runtime_refusal_prevents_tag_and_release_writes(self):
         with patch.object(m, "current_tags", return_value={}), \
@@ -410,6 +412,54 @@ class MaintenanceTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "exact MAXIMUS runtime"):
                 m.create_version_tag("0.2.0", self.sha, self.sha)
             with self.assertRaisesRegex(RuntimeError, "exact MAXIMUS runtime"):
+                m.publish_release("0.2.0", self.sha, self.sha, {"0.2.0": self.sha}, [])
+            git.assert_not_called()
+            push.assert_not_called()
+            post.assert_not_called()
+
+    def release_approval_fixture(self):
+        owner = {"id": 21, "login": m.REPO.split("/")[0]}
+        run = self.verified_run(m.RELEASE_020_ACCEPTANCE, event="workflow_dispatch",
+                                run_attempt=1, actor=owner, triggering_actor=owner)
+        job = {"name": "acceptance", "run_id": 123, "head_sha": self.sha,
+               "status": "completed", "conclusion": "success",
+               "steps": [{"name": m.RELEASE_020_STEP, "status": "completed",
+                          "conclusion": "success"}]}
+        detail = dict(run)
+        def request(path, **kw):
+            return {"": {"owner": owner},
+                    "actions/workflows/" + m.RELEASE_020_ACCEPTANCE + "/runs": {"workflow_runs": [run]},
+                    "actions/runs/123": detail,
+                    "actions/runs/123/attempts/1/jobs": {"total_count": 1, "jobs": [job]}}[path]
+        return run, detail, job, request
+
+    def test_release_020_requires_exact_owner_dispatch_and_completed_acceptance_step(self):
+        _, _, _, request = self.release_approval_fixture()
+        self.assertTrue(m.release_020_approved(self.sha, request))
+        for changes in ({"head_sha": self.base}, {"event": "push"}, {"run_attempt": 2},
+                        {"actor": {"id": 22, "login": "other"}}, {"triggering_actor": None},
+                        {"path": ".github/workflows/other.yml"}, {"conclusion": "failure"}):
+            _, detail, _, request = self.release_approval_fixture()
+            detail.update(changes)
+            self.assertFalse(m.release_020_approved(self.sha, request))
+        for changes in ({"head_sha": self.base}, {"run_id": 124}, {"name": "other"},
+                        {"steps": []}, {"steps": [{"name": m.RELEASE_020_STEP,
+                          "status": "completed", "conclusion": "skipped"}]}):
+            _, _, job, request = self.release_approval_fixture()
+            job.update(changes)
+            self.assertFalse(m.release_020_approved(self.sha, request))
+
+    def test_release_020_acceptance_absence_blocks_tag_and_publish_even_with_green_ci(self):
+        with patch.object(m, "current_tags", return_value={}), \
+                patch.object(m, "quality_passed", return_value=True), \
+                patch.object(m, "public_passed", return_value=True), \
+                patch.object(m, "runtime_passed", return_value=True), \
+                patch.object(m, "release_020_approved", return_value=False), \
+                patch.object(m, "git") as git, patch.object(m, "push") as push, \
+                patch.object(m, "urlopen") as post:
+            with self.assertRaisesRegex(RuntimeError, "independent live and owner acceptance"):
+                m.create_version_tag("0.2.0", self.sha, self.sha)
+            with self.assertRaisesRegex(RuntimeError, "independent live and owner acceptance"):
                 m.publish_release("0.2.0", self.sha, self.sha, {"0.2.0": self.sha}, [])
             git.assert_not_called()
             push.assert_not_called()

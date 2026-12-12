@@ -316,6 +316,65 @@ def runtime_passed(commit):
     return main_workflow_passed(commit, "maximus-runtime.yml")
 
 
+RELEASE_020_ACCEPTANCE = "release-020-acceptance.yml"
+RELEASE_020_STEP = "Verify live update and owner acceptance"
+
+
+def release_020_approved(commit, request=api):
+    """Publication gate only; an offline build or a PR run is not approval.
+
+    The dedicated main-only workflow must independently verify actual update,
+    readback and explicit owner acceptance before its named step can pass.
+    Absence of that workflow/evidence is a refusal, not an exception to waive.
+    """
+    if not isinstance(commit, str) or not SHA.fullmatch(commit):
+        return False
+    try:
+        owner = request("").get("owner") or {}
+        uid = owner.get("id")
+        if owner.get("login") != REPO.split("/")[0] or type(uid) is not int or uid <= 0:
+            return False
+        def exact(run):
+            return (isinstance(run, dict) and type(run.get("id")) is int and run["id"] > 0
+                    and run.get("head_sha") == commit and run.get("head_branch") == DEFAULT
+                    and run.get("event") == "workflow_dispatch"
+                    and run.get("status") == "completed" and run.get("conclusion") == "success"
+                    and type(run.get("run_attempt")) is int and run["run_attempt"] == 1
+                    and run.get("path") == ".github/workflows/" + RELEASE_020_ACCEPTANCE
+                    and (run.get("repository") or {}).get("full_name") == REPO
+                    and (run.get("head_repository") or {}).get("full_name") == REPO
+                    and all((run.get(key) or {}).get("id") == uid
+                            and (run.get(key) or {}).get("login") == owner["login"]
+                            for key in ("actor", "triggering_actor")))
+        rows = request("actions/workflows/" + RELEASE_020_ACCEPTANCE + "/runs",
+                       branch=DEFAULT, event="workflow_dispatch", head_sha=commit,
+                       status="success", per_page=100).get("workflow_runs", [])
+        for run in rows:
+            if not exact(run):
+                continue
+            rid = run["id"]
+            detail = request("actions/runs/" + str(rid))
+            if not exact(detail) or detail["id"] != rid:
+                continue
+            jobs = request("actions/runs/" + str(rid) + "/attempts/1/jobs")
+            items = jobs.get("jobs")
+            if jobs.get("total_count") != 1 or not isinstance(items, list) or len(items) != 1:
+                continue
+            job = items[0]
+            if (job.get("name") != "acceptance" or job.get("run_id") != rid
+                    or job.get("head_sha") != commit or job.get("status") != "completed"
+                    or job.get("conclusion") != "success"):
+                continue
+            steps = [s for s in job.get("steps", []) if s.get("name") == RELEASE_020_STEP]
+            if len(steps) == 1 and steps[0].get("status") == "completed" and steps[0].get("conclusion") == "success":
+                return True
+    except HTTPError as exc:
+        exc.close()
+        if exc.code != 404:
+            raise
+    return False
+
+
 def require_release_ci(version, commit, tip):
     # The historical v0.1.0 predates this workflow. Never reclassify that
     # already published release using a subsequently introduced gate.
@@ -323,6 +382,8 @@ def require_release_ci(version, commit, tip):
         raise RuntimeError("Release requires current main and exact quality/public PASS")
     if tuple(map(int, version.split("."))) >= (0, 2, 0) and not runtime_passed(commit):
         raise RuntimeError("Release requires exact MAXIMUS runtime PASS")
+    if version == "0.2.0" and not release_020_approved(commit):
+        raise RuntimeError("Release 0.2.0 requires independent live and owner acceptance")
 
 
 def release_notes(version, commit):

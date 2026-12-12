@@ -85,5 +85,5 @@ jobs:
         run: python3 -m unittest discover -s scripts -p test_maximus_release_bundle.py -v
       - name: Test production bundle on workerd with mocked Telegram
         run: MAXIMUS_BUNDLE_DIR="$RUNNER_TEMP/maximus-bundle" node --test scripts/maximus_workerd.test.mjs
-      - name: Verify release bundle equals reviewed cloud module
+      - name: Verify release bundle equals reviewed module
         run: python3 scripts/maximus_release_bundle.py --bundle-dir "$RUNNER_TEMP/maximus-bundle"

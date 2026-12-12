@@ -15,9 +15,9 @@ class ReleaseBundle(unittest.TestCase):
             root = Path(directory)
             (root / "worker.js").write_bytes(DATA)
             (root / "worker.js.map").write_text("{}")
-            for version in ("0.1.99", "0.2.0"):
-                self.assertEqual(verify_bundle(root, version, expected=DIGEST),
-                                 "REVIEWED_CLOUD_MODULE_MATCH")
+            for version, status in (("0.1.99", "REVIEWED_CLOUD_MODULE_MATCH"),
+                                    ("0.2.0", "REVIEWED_CANDIDATE_MODULE_MATCH")):
+                self.assertEqual(verify_bundle(root, version, expected=DIGEST), status)
 
     def test_changed_module_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:

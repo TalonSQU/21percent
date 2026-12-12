@@ -7,6 +7,7 @@ import argparse
 from pathlib import Path
 from maximus_deploy import Refuse, require
 from maximus_stage import INITIAL_DIGEST
+from maximus_live_stage import CANDIDATE_DIGEST
 from maximus_version_safety import MAX_MODULE_BYTES, module_digest
 
 # This is a deliberately bounded first-release acceptance contract.
@@ -14,9 +15,11 @@ from maximus_version_safety import MAX_MODULE_BYTES, module_digest
 VERSIONS = frozenset({"0.1.99", "0.2.0"})
 
 
-def verify_bundle(directory, version, *, expected=INITIAL_DIGEST):
+def verify_bundle(directory, version, *, expected=None):
     if version not in VERSIONS:
         return "NOT_FIRST_CLOUD_RELEASE"
+    if expected is None:
+        expected = INITIAL_DIGEST if version == '0.1.99' else CANDIDATE_DIGEST
     root = Path(directory)
     require(root.is_dir() and not root.is_symlink(), "RELEASE_BUNDLE_DIRECTORY_REQUIRED")
     entries = [p for p in root.iterdir() if p.suffix in (".js", ".mjs")]
@@ -29,7 +32,8 @@ def verify_bundle(directory, version, *, expected=INITIAL_DIGEST):
     if actual != expected:
         print("MAXIMUS_UNDEPLOYED_CANDIDATE_SHA256", actual, flush=True)
     require(actual == expected, "RELEASE_BUNDLE_DIGEST_MISMATCH")
-    return "REVIEWED_CLOUD_MODULE_MATCH"
+    # For 0.2.0 this proves only an exact reviewed candidate, never deployment.
+    return "REVIEWED_CLOUD_MODULE_MATCH" if version == "0.1.99" else "REVIEWED_CANDIDATE_MODULE_MATCH"
 
 
 def main():
