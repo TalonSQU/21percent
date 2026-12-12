@@ -1,4 +1,4 @@
-export const VERSION = '0.1.97';
+export const VERSION = '0.1.98';
 export const BASE = 'https://github.com/TalonSQU/21percent/blob/main/';
 // Event schedule: resolve an explicitly zoned local interval to UTC instants.
 // Reject clock gaps and repeated clock times rather than choosing an offset.
