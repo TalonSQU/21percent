@@ -288,7 +288,8 @@ def verified_workflow_run(run, commit, workflow):
 def main_workflow_passed(commit, workflow):
     runs = api("actions/workflows/" + workflow + "/runs", branch=DEFAULT, event="push",
                head_sha=commit, status="success", per_page=100).get("workflow_runs", [])
-    if any(exact_main_run(r, commit) for r in runs):
+    if any(type(r.get("id")) is int and r["id"] > 0
+           and verified_workflow_run(r, commit, workflow) for r in runs if isinstance(r, dict)):
         return True
     # A missing scoped result must not prevent recovery if the exact completed
     # run is discoverable in the recent repository-wide listing. No approval
@@ -309,6 +310,19 @@ def quality_passed(commit):
 
 def public_passed(commit):
     return main_workflow_passed(commit, "portal-public.yml")
+
+
+def runtime_passed(commit):
+    return main_workflow_passed(commit, "maximus-runtime.yml")
+
+
+def require_release_ci(version, commit, tip):
+    # The historical v0.1.0 predates this workflow. Never reclassify that
+    # already published release using a subsequently introduced gate.
+    if commit != tip or not quality_passed(commit) or not public_passed(commit):
+        raise RuntimeError("Release requires current main and exact quality/public PASS")
+    if tuple(map(int, version.split("."))) >= (0, 2, 0) and not runtime_passed(commit):
+        raise RuntimeError("Release requires exact MAXIMUS runtime PASS")
 
 
 def release_notes(version, commit):
@@ -359,8 +373,7 @@ def verify_release_record(record, version, notes):
 
 def publish_release(version, commit, tip, plan, opened):
     """Create-only release of the current, fully checked main. No tag-trigger dependency."""
-    if commit != tip or not quality_passed(commit) or not public_passed(commit):
-        raise RuntimeError("Release requires current main and exact quality/public PASS")
+    require_release_ci(version, commit, tip)
     if git("ls-remote", "origin", "refs/heads/main") != commit + "\trefs/heads/main":
         raise RuntimeError("Main changed before release")
     refs = current_tags()
@@ -461,8 +474,7 @@ def create_version_tag(version, commit, tip):
     if status != "missing":
         raise RuntimeError("Tag conflict; existing ref untouched")
     if is_release_version(version):
-        if commit != tip or not quality_passed(commit) or not public_passed(commit):
-            raise RuntimeError("Release tag requires current main and exact quality/public PASS")
+        require_release_ci(version, commit, tip)
         release_notes(version, commit)
         ref = "refs/tags/v" + version
         # The isolated runner uses a local annotated tag, never force or update.

@@ -1,0 +1,43 @@
+# Релиз 0.2.0 — подготовка и контроль готовности
+
+Поручение владельца 12.12.2026. [RELEASE-020 #223](https://github.com/TalonSQU/21percent/issues/223), [EVENTS-01 #206](https://github.com/TalonSQU/21percent/issues/206), [MAXIMUS-CLOUD-01 #211](https://github.com/TalonSQU/21percent/issues/211).
+
+Статус: **IN_PROGRESS / publication BLOCKED**. Это контрольный документ, не release notes и не разрешение на повышение VERSION в main. Файл releases/v0.2.0.md отсутствует до фактической приёмки. Не публиковать тег или релиз вручную.
+
+## Доказательства на дату подготовки
+
+| Критерий | Состояние / доказательства |
+| --- | --- |
+| Принятый SIGNAL ROOM | DONE, #193; desktop/mobile/Telegram, обе темы; регрессия цифрового рубля 0.0.34 и offline отдельно на финальном CI |
+| Cloudflare trial | PASS: activation recovery 49007311037, rollback recovery 49013313134, reactivation 49014104702; original failed runs remain FAILED |
+| Main 0.1.98 | exact commit 7f3f4cdd4de57247e7a851f974fc86f5e3d296f2; quality 49009857846, public 49009857847, runtime 49009857910, tag PASS |
+| 0.1.99 | #220, exact candidate 2aaf301d107061e382f48df5ce9f7650b4f96e48, runtime/public PASS; quality проверяется |
+| Actual Telegram registration and independent readback | WAITING; no registered webhook proven yet |
+| Real delivery, owner PC off, Russia without VPN | WAITING; C04 separate |
+| Event forms | WAITING, E01/E03 live form and artifact; no fictitious event |
+| Safe repeatable future Worker content update | REVIEW; initial rollout pins exact source/digest, not a general lifecycle |
+| Documentation | REVIEW; docs/TELEGRAM.md still documents local polling as the candidate path; update after actual acceptance without changing deployed registry |
+| Release immutability | UNKNOWN for future releases; existing v0.1.0 immutable=false. Owner settings check |
+| Existing release | v0.1.0 id 467551621, published, source-only; preserve history |
+
+## R01–R09
+
+Detailed checklist and sources: #223. Require exact main/tag/CI and actual registration with independent readback; owner attests real /start, /help, upcoming event/feed and both Mini App entrypoints with PC off. Real forms must not fabricate or publish unapproved events. Verify embedded JSON source compatibility and explicitly resolve scope of future Worker update before release. Verify public Pages bytes and version, both themes, responsive navigation and preserved accepted references. Keep ARENA/ZION planned, MATRIX and OASIS educational/partial; no real trading or guaranteed returns, no false delivery guarantees. Keep #92 visible. No new service, paid plan, tokens in Git, or unsupported claim.
+
+## Автоматические ворота
+
+Existing maintenance publishes patch=0 after reviewed note, exact quality/public PASS and no open PRs, and creates annotated tag only from exact current main. Hardened for 0.2.0 and later: exact successful MAXIMUS runtime push CI is required both before new annotated tag and before release creation, not merely a PR run. Scoped workflow results must also match repository, path, status and positive run ID; fallback requires matching list and direct run evidence. Historical v0.1.0 predates runtime workflow and keeps its existing verification semantics. Four added synthetic tests. Real C04/E01/E03 evidence and release note authorization are separate human gates, not inferred from CI.
+
+Before final merge: version files and changelog, reviewed release notes ONLY after all required acceptance or explicitly approved scope exceptions. After final merge: exact main runtime/quality/public/Pages, maintenance, complete tag inventory, no open PRs, annotated tag target, release record and notes, immutable/latest if approved. If any gate fails do not force or overwrite; record REVIEW and diagnose. Versioning remains 0.1.99 → 0.2.0. Draft preparation may not be merged as a versionless change during protected registration.
+
+## Первичные источники
+
+- [SemVer](https://semver.org/): 0.y.z is initial development, not stability 1.0.
+- [GitHub immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases), [managing releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository), [integrity verification](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/verify-release-integrity). Do not alter published assets/tags. Existing source-only release needs no invented binaries. If assets are later required, draft first, attach and verify all, then publish; existing create-only automation is not an asset pipeline.
+- [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site), [issue forms](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/syntax-for-issue-forms), [workflow artifacts](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflow-artifacts): distinguish actual deployment/form/retained evidence from synthetic CI.
+- [Telegram Bot API](https://core.telegram.org/bots/api), [FAQ](https://core.telegram.org/bots/faq): no polling when webhook active, queue/error metadata alone does not prove delivery.
+- [Cloudflare versions](https://developers.cloudflare.com/workers/versions-and-deployments/), [DO gradual deployments](https://developers.cloudflare.com/durable-objects/deployments/durable-object-gradual-deployments/), [limits](https://developers.cloudflare.com/workers/platform/limits/), [observability](https://developers.cloudflare.com/workers/observability/): version rollback does not roll back associated storage; version skew, quota and metrics are separate constraints.
+
+## Publication status
+
+No VERSION change, no release-note file, no tag, no GitHub Release, no Cloudflare or Telegram mutation in this preparation. Open limitations: actual environment rules/immutable setting not accessible through connector, source-only public previous release mutable, actual live acceptance and scope decisions pending.
