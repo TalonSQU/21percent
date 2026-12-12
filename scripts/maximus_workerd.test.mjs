@@ -19,7 +19,7 @@ const endpoint='http://localhost/telegram';
 
 test('Bundled Worker and SQLite Durable Object on workerd, offline Telegram mock, restart and retries',async()=>{
  const data=await mkdtemp(join(tmpdir(),'maximus-worker-test-'));
- let sends=0,unexpected=0,mf,redirectNext=false;
+ let sends=0,unexpected=0,mf,redirectNext=false,failNext=false,malformedNext=false;
  // Every outbound fetch is intercepted by workerd's configured service. Never forward to the network.
  const outboundService=async request=>{
   if(request.url!=='https://api.telegram.org/bot'+token+'/sendMessage'||request.method!=='POST'){unexpected++;return new Response('Blocked',{status:502});}
@@ -27,6 +27,8 @@ test('Bundled Worker and SQLite Durable Object on workerd, offline Telegram mock
   if(body.chat_id!==123||typeof body.text!=='string'){unexpected++;return new Response('Invalid',{status:400});}
   sends++;
   if(redirectNext){redirectNext=false;return new Response(null,{status:302,headers:{Location:'https://blocked.invalid/'}});}
+  if(failNext){failNext=false;return new Response('Unavailable',{status:502});}
+  if(malformedNext){malformedNext=false;return Response.json({ok:true,result:{}});}
   return Response.json({ok:true,result:{message_id:7}});
  };
  const start=enabled=>new Miniflare(convertV4MiniflareOptions({
@@ -62,6 +64,26 @@ test('Bundled Worker and SQLite Durable Object on workerd, offline Telegram mock
   assert.equal((await post(update(4))).status,200);
   assert.equal((await post(update(4))).status,200);
   assert.equal(sends,3,'redirected request must be attempted only once');
+  // A pre-registration queued update may be of an old, unwanted type.
+  const legacy={update_id:5,callback_query:{id:'test-only',data:'ignored'}};
+  assert.equal((await post(legacy)).status,200);
+  assert.equal(sends,3,'unsupported queued update must not cause a send');
+  // Simulate an ambiguous outbound outcome after the service received the request.
+  failNext=true;
+  const ambiguous=await Promise.all([post(update(6)),post(update(6)),post(update(6))]);
+  assert.deepEqual(ambiguous.map(r=>r.status),[200,200,200]);
+  assert.equal(sends,4,'ambiguous external result must never trigger another send attempt');
+  await mf.dispose();mf=start('1');
+  assert.equal((await post(update(6))).status,200);
+  assert.equal(sends,4,'ambiguous claim must survive runtime restart');
+  // A successful HTTP status alone does not establish a Telegram message receipt.
+  malformedNext=true;
+  assert.equal((await post(update(7))).status,200);
+  assert.equal((await post(update(7))).status,200);
+  assert.equal(sends,5,'malformed acknowledgement must not trigger retry');
+  // A different user update still gets its own attempt; no global deadlock.
+  assert.equal((await post(update(8))).status,200);
+  assert.equal(sends,6,'new update must be processed after ambiguous outcomes');
   assert.equal(unexpected,0,'no redirect or other outbound request may escape the mock');
  } finally {
   try{if(mf)await mf.dispose();}finally{await rm(data,{recursive:true,force:true});}

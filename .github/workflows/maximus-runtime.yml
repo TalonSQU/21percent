@@ -63,6 +63,16 @@ jobs:
         run: python3 -m unittest discover -s scripts -p test_maximus_rollback.py -v
       - name: Test webhook cutover contract without external calls
         run: node --test scripts/maximus_cutover.test.mjs
+      - name: Test activation trial provenance without external calls
+        run: python3 -m unittest discover -s scripts -p test_maximus_cutover_provenance.py -v
+      - name: Test narrow Telegram registration transport without external calls
+        run: node --test scripts/maximus_webhook_transport.test.mjs
+      - name: Test protected registration admission without external calls
+        run: python3 -m unittest discover -s scripts -p test_maximus_registration_worker.py -v
+      - name: Test protected registration composition without external calls
+        run: node --test scripts/maximus_registration_entry.test.mjs
+      - name: Test independent registered webhook readback without external calls
+        run: node --test scripts/maximus_registered_readback.test.mjs
       - name: Install exact locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Bundle without Cloudflare access
