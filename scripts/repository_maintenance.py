@@ -573,6 +573,8 @@ def main():
     chain = first_parent_chain(tip)
     plan = tag_plan(chain, ver, lambda c: git("show", "-s", "--format=%s", c))
     refs = current_tags()
+    current_version = ver(tip)
+    waiting_020 = current_version == '0.2.0' and not release_020_approved(tip)
     lines, errors = [], []
     for version, sha in plan.items():
         status = tag_status(refs, version, sha)
@@ -586,6 +588,8 @@ def main():
             lines.append(f"OK tag v{version}")
         elif status == "conflict":
             errors.append(f"CONFLICT tag v{version}; existing ref untouched")
+        elif version == "0.2.0" and sha == tip and waiting_020:
+            lines.append("WAIT tag v0.2.0: independent live and owner acceptance not yet verified")
         elif version not in HISTORICAL and not quality_passed(sha):
             lines.append(f"WAIT tag v{version}: successful main quality run not yet available")
         elif not args.apply:
@@ -675,10 +679,11 @@ def main():
             lines.append(f"DELETED branch {name}: {reason}")
         except (subprocess.SubprocessError, RuntimeError, HTTPError, URLError, TimeoutError, ValueError) as exc:
             errors.append(f"FAILED branch {name}: {exc}")
-    current_version = ver(tip)
     if is_release_version(current_version):
         if errors:
             errors.append("BLOCKED release: maintenance has unresolved errors")
+        elif waiting_020:
+            lines.append("WAIT release v0.2.0: independent live and owner acceptance not yet verified")
         elif args.apply:
             try:
                 # Read live open PRs after branch maintenance.
