@@ -25,7 +25,7 @@ class _ExactDeploymentCloudflare(Cloudflare):
         require(path == DEPLOYMENTS and payload == expected, "UNAPPROVED_DEPLOYMENT_WRITE")
         require(not self.write_attempted, "DEPLOYMENT_WRITE_ALREADY_ATTEMPTED")
         self.write_attempted = True
-        previous = previous_deployment(self.read, self.target)
+        previous = previous_deployment(self.read, self.target, **getattr(self, 'previous_guard', {}))
         request = Request(self.base + DEPLOYMENTS,
                           data=json.dumps(expected, separators=(",", ":")).encode(),
                           headers={"Authorization": "Bearer " + self.token,

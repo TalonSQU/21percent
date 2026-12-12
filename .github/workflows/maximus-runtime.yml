@@ -79,5 +79,17 @@ jobs:
         run: |
           ./node_modules/.bin/wrangler --version
           ./node_modules/.bin/wrangler deploy --dry-run --outdir "$RUNNER_TEMP/maximus-bundle"
+      - name: Test trusted live prepublication admission
+        run: python3 -m unittest discover -s scripts -p test_maximus_live_entry.py -v
+      - name: Test independent live release acceptance
+        run: python3 -m unittest discover -s scripts -p test_maximus_live_acceptance.py -v
+      - name: Test live activation and successful stage provenance
+        run: python3 -m unittest discover -s scripts -p test_maximus_live_activate.py -v
+      - name: Test first enabled live update without external calls
+        run: python3 -m unittest discover -s scripts -p test_maximus_live_stage.py -v
+      - name: Test release bundle equivalence gate
+        run: python3 -m unittest discover -s scripts -p test_maximus_release_bundle.py -v
       - name: Test production bundle on workerd with mocked Telegram
         run: MAXIMUS_BUNDLE_DIR="$RUNNER_TEMP/maximus-bundle" node --test scripts/maximus_workerd.test.mjs
+      - name: Verify release bundle equals reviewed module
+        run: python3 scripts/maximus_release_bundle.py --bundle-dir "$RUNNER_TEMP/maximus-bundle"

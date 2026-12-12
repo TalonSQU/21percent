@@ -34,7 +34,7 @@ test('Owner approved form to feed, same bot selection, confirmed outcome and arc
  const at=new Date('2027-01-17T09:00:00Z'),expected=selectUpcomingEvent(records(second.events),at.getTime());
  assert.equal(expected.id,firstId);assert.equal(nearestEvent(second.events,at.getTime()).event.id,firstId);
  assert.ok(replyTo(message,at,second.events).text.includes(portal+'#'+firstId));
- assert.equal(replyTo(message,at,second.events).reply_markup.inline_keyboard[1][0].url,portal+'#feed');
+ assert.equal(replyTo(message,at,second.events).reply_markup.inline_keyboard[1][0].web_app.url,portal+'?view=feed');
  const done=issue(999983,'[ИТОГ] Синтетическая проверка','2027-01-17T12:00:00Z',form(outcomeLabels,[firstId,'Проведена','2027-01-17','Подтверждённый учебный итог <&>','ruble','- [X] '+outcomeConsent]));
  const result=prepareOutcomeDraft(done,config,second.events,lecture);
  const completed=applyEventOutcome(result,done.issue,config,second.events,lecture);

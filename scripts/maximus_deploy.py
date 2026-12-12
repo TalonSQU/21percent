@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from repository_maintenance import api, verified_workflow_run, REPO, SHA
+from repository_maintenance import api, verified_workflow_run, REPO, SHA, VERSION, is_release_version
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKER = "maximus-21percent"
@@ -49,7 +49,10 @@ def exact_pass(sha, workflow, request=api):
                 return run["id"]
     raise Refuse("EXACT_CI_REQUIRED")
 
-def check_context(expected, env, local_sha, version, request=api):
+READBACK_WORKFLOW = REPO + "/.github/workflows/maximus-webhook-readback.yml@refs/heads/main"
+
+
+def check_context(expected, env, local_sha, version, request=api, *, release_readback=False):
     require(bool(SHA.fullmatch(expected)), "INVALID_EXPECTED_SHA")
     require(env.get("GITHUB_REPOSITORY") == REPO and
             env.get("GITHUB_REF") == "refs/heads/main" and
@@ -57,15 +60,39 @@ def check_context(expected, env, local_sha, version, request=api):
             env.get("GITHUB_SHA") == expected == local_sha, "TRUSTED_MAIN_REQUIRED")
     require(request("branches/main").get("commit", {}).get("sha") == expected,
             "MAIN_MOVED")
-    require(bool(re.fullmatch(r"\d+\.\d+\.\d+", version)), "INVALID_VERSION")
-    tag = request("git/ref/tags/v" + version).get("object", {})
-    require(tag.get("type") == "commit" and tag.get("sha") == expected,
-            "EXACT_MICROVERSION_TAG_REQUIRED")
-    return [exact_pass(expected, wf, request) for wf in WORKFLOWS]
+    require(isinstance(version, str) and VERSION.fullmatch(version), "INVALID_VERSION")
+    if release_readback:
+        require(env.get("GITHUB_ACTIONS") == "true"
+                and env.get("GITHUB_WORKFLOW_REF") == READBACK_WORKFLOW
+                and env.get("GITHUB_WORKFLOW_SHA") == expected,
+                "TRUSTED_READBACK_WORKFLOW_REQUIRED")
+    path = "git/ref/tags/v" + version
+    tag = request(path).get("object", {})
+    if release_readback and is_release_version(version):
+        tag_sha = tag.get("sha")
+        require(tag.get("type") == "tag" and isinstance(tag_sha, str)
+                and SHA.fullmatch(tag_sha) and tag_sha != expected,
+                "EXACT_ANNOTATED_RELEASE_TAG_REQUIRED")
+        detail = request("git/tags/" + tag_sha)
+        target = detail.get("object") or {}
+        require(detail.get("sha") == tag_sha and detail.get("tag") == "v" + version
+                and target.get("type") == "commit" and target.get("sha") == expected
+                and isinstance(detail.get("message"), str) and detail["message"].strip(),
+                "EXACT_ANNOTATED_RELEASE_TAG_REQUIRED")
+    else:
+        require(tag.get("type") == "commit" and tag.get("sha") == expected,
+                "EXACT_MICROVERSION_TAG_REQUIRED")
+    runs = [exact_pass(expected, wf, request) for wf in WORKFLOWS]
+    if release_readback:
+        require(request(path).get("object", {}) == tag
+                and request("branches/main").get("commit", {}).get("sha") == expected,
+                "READBACK_SOURCE_CHANGED")
+    return runs
 
-def gate(expected):
+def gate(expected, *, release_readback=False):
     local = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    runs = check_context(expected, os.environ, local, (ROOT / "VERSION").read_text().strip())
+    runs = check_context(expected, os.environ, local, (ROOT / "VERSION").read_text().strip(),
+                         release_readback=release_readback)
     print("MAXIMUS_GATE_PASS", expected, "runs", *runs, flush=True)
 
 def validate_config(config):
@@ -216,9 +243,12 @@ def verify_disabled(read, url, probe=public_probe, sleep=time.sleep):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("operation", choices=("gate", "preflight", "verify-disabled", "first-deploy"))
+    parser.add_argument("operation", choices=("gate", "gate-readback", "preflight", "verify-disabled", "first-deploy"))
     parser.add_argument("--expected-sha", required=True)
     args = parser.parse_args()
+    if args.operation == "gate-readback":
+        gate(args.expected_sha, release_readback=True)
+        return
     gate(args.expected_sha)
     if args.operation == "gate":
         return

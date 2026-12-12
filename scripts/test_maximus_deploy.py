@@ -1,13 +1,15 @@
 import copy
 import json
 import unittest
+from unittest.mock import patch
 from io import BytesIO
 from email.message import Message
 from urllib.error import HTTPError, URLError
 from pathlib import Path
 from maximus_deploy import (WORKER, REPO, Refuse, check_context, exact_pass,
                             inventory, preflight, active_version, validate_config,
-                            public_probe, verify_disabled, NoRedirect, PROBES, PROBE_AGENT)
+                            public_probe, verify_disabled, NoRedirect, PROBES, PROBE_AGENT,
+                            READBACK_WORKFLOW, WORKFLOWS)
 
 SHA = "a" * 40
 ENV = {"GITHUB_REPOSITORY": REPO, "GITHUB_REF": "refs/heads/main",
@@ -49,6 +51,68 @@ class Guards(unittest.TestCase):
             return {"commit": {"sha": SHA}} if path == "branches/main" else {"object": {"type": "commit", "sha": "b"*40}}
         with self.assertRaisesRegex(Refuse, "TAG"):
             check_context(SHA, ENV, SHA, "0.1.90", wrong_tag)
+
+    def readback_fixture(self, *, annotated=True):
+        tag_sha = "c" * 40
+        env = ENV | {"GITHUB_ACTIONS": "true", "GITHUB_WORKFLOW_REF": READBACK_WORKFLOW,
+                     "GITHUB_WORKFLOW_SHA": SHA}
+        version = "0.2.0" if annotated else "0.1.99"
+        tag = {"type": "tag", "sha": tag_sha} if annotated else {"type": "commit", "sha": SHA}
+        detail = {"sha": tag_sha, "tag": "v" + version, "message": "Release",
+                  "object": {"type": "commit", "sha": SHA}}
+        main = {"commit": {"sha": SHA}}
+        def request(path, **kw):
+            return {"branches/main": main, "git/ref/tags/v" + version: {"object": dict(tag)},
+                    "git/tags/" + tag_sha: detail}[path]
+        return env, version, tag, detail, main, request
+
+    def test_readback_accepts_exact_annotated_release_and_lightweight_microversion(self):
+        for annotated in (True, False):
+            env, version, _, _, _, request = self.readback_fixture(annotated=annotated)
+            with patch("maximus_deploy.exact_pass", return_value=123) as ci:
+                self.assertEqual(check_context(SHA, env, SHA, version, request,
+                                               release_readback=True), [123] * len(WORKFLOWS))
+                self.assertEqual(ci.call_count, len(WORKFLOWS))
+
+    def test_mutation_gate_still_refuses_annotated_tag(self):
+        env, version, _, _, _, request = self.readback_fixture()
+        with patch("maximus_deploy.exact_pass") as ci:
+            with self.assertRaisesRegex(Refuse, "EXACT_MICROVERSION_TAG_REQUIRED"):
+                check_context(SHA, env, SHA, version, request)
+            ci.assert_not_called()
+
+    def test_readback_refuses_wrong_workflow_or_tag_object(self):
+        for changes in ({"GITHUB_WORKFLOW_REF": "other"}, {"GITHUB_WORKFLOW_SHA": "b" * 40},
+                        {"GITHUB_ACTIONS": "false"}):
+            env, version, _, _, _, request = self.readback_fixture()
+            with self.assertRaisesRegex(Refuse, "TRUSTED_READBACK_WORKFLOW_REQUIRED"):
+                check_context(SHA, env | changes, SHA, version, request, release_readback=True)
+        for changes in ({"sha": "b" * 40}, {"tag": "v0.1.99"}, {"message": ""},
+                        {"object": {"type": "commit", "sha": "b" * 40}},
+                        {"object": {"type": "tag", "sha": SHA}}):
+            env, version, _, detail, _, request = self.readback_fixture()
+            detail.update(changes)
+            with patch("maximus_deploy.exact_pass") as ci:
+                with self.assertRaisesRegex(Refuse, "EXACT_ANNOTATED_RELEASE_TAG_REQUIRED"):
+                    check_context(SHA, env, SHA, version, request, release_readback=True)
+                ci.assert_not_called()
+        env, version, tag, _, _, request = self.readback_fixture()
+        tag.update(type="commit", sha=SHA)
+        with self.assertRaisesRegex(Refuse, "EXACT_ANNOTATED_RELEASE_TAG_REQUIRED"):
+            check_context(SHA, env, SHA, version, request, release_readback=True)
+
+    def test_readback_refuses_source_move_during_ci(self):
+        for moved in ("tag", "main"):
+            env, version, tag, _, main, request = self.readback_fixture()
+            def changed(*args):
+                if moved == "tag":
+                    tag["sha"] = "b" * 40
+                else:
+                    main["commit"]["sha"] = "b" * 40
+                return 123
+            with patch("maximus_deploy.exact_pass", side_effect=changed):
+                with self.assertRaisesRegex(Refuse, "READBACK_SOURCE_CHANGED"):
+                    check_context(SHA, env, SHA, version, request, release_readback=True)
 
     def test_inventory_complete_or_refused(self):
         self.assertFalse(inventory(lambda _: page([])))

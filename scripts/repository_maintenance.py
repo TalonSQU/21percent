@@ -288,7 +288,8 @@ def verified_workflow_run(run, commit, workflow):
 def main_workflow_passed(commit, workflow):
     runs = api("actions/workflows/" + workflow + "/runs", branch=DEFAULT, event="push",
                head_sha=commit, status="success", per_page=100).get("workflow_runs", [])
-    if any(exact_main_run(r, commit) for r in runs):
+    if any(type(r.get("id")) is int and r["id"] > 0
+           and verified_workflow_run(r, commit, workflow) for r in runs if isinstance(r, dict)):
         return True
     # A missing scoped result must not prevent recovery if the exact completed
     # run is discoverable in the recent repository-wide listing. No approval
@@ -309,6 +310,80 @@ def quality_passed(commit):
 
 def public_passed(commit):
     return main_workflow_passed(commit, "portal-public.yml")
+
+
+def runtime_passed(commit):
+    return main_workflow_passed(commit, "maximus-runtime.yml")
+
+
+RELEASE_020_ACCEPTANCE = "release-020-acceptance.yml"
+RELEASE_020_STEP = "Verify live update and owner acceptance"
+
+
+def release_020_approved(commit, request=api):
+    """Publication gate only; an offline build or a PR run is not approval.
+
+    The dedicated main-only workflow must independently verify actual update,
+    readback and explicit owner acceptance before its named step can pass.
+    Absence of that workflow/evidence is a refusal, not an exception to waive.
+    """
+    if not isinstance(commit, str) or not SHA.fullmatch(commit):
+        return False
+    try:
+        owner = request("").get("owner") or {}
+        uid = owner.get("id")
+        if owner.get("login") != REPO.split("/")[0] or type(uid) is not int or uid <= 0:
+            return False
+        def exact(run):
+            return (isinstance(run, dict) and type(run.get("id")) is int and run["id"] > 0
+                    and run.get("head_sha") == commit and run.get("head_branch") == DEFAULT
+                    and run.get("event") == "workflow_dispatch"
+                    and run.get("status") == "completed" and run.get("conclusion") == "success"
+                    and type(run.get("run_attempt")) is int and run["run_attempt"] == 1
+                    and run.get("path") == ".github/workflows/" + RELEASE_020_ACCEPTANCE
+                    and (run.get("repository") or {}).get("full_name") == REPO
+                    and (run.get("head_repository") or {}).get("full_name") == REPO
+                    and all((run.get(key) or {}).get("id") == uid
+                            and (run.get(key) or {}).get("login") == owner["login"]
+                            for key in ("actor", "triggering_actor")))
+        rows = request("actions/workflows/" + RELEASE_020_ACCEPTANCE + "/runs",
+                       branch=DEFAULT, event="workflow_dispatch", head_sha=commit,
+                       status="success", per_page=100).get("workflow_runs", [])
+        for run in rows:
+            if not exact(run):
+                continue
+            rid = run["id"]
+            detail = request("actions/runs/" + str(rid))
+            if not exact(detail) or detail["id"] != rid:
+                continue
+            jobs = request("actions/runs/" + str(rid) + "/attempts/1/jobs")
+            items = jobs.get("jobs")
+            if jobs.get("total_count") != 1 or not isinstance(items, list) or len(items) != 1:
+                continue
+            job = items[0]
+            if (job.get("name") != "acceptance" or job.get("run_id") != rid
+                    or job.get("head_sha") != commit or job.get("status") != "completed"
+                    or job.get("conclusion") != "success"):
+                continue
+            steps = [s for s in job.get("steps", []) if s.get("name") == RELEASE_020_STEP]
+            if len(steps) == 1 and steps[0].get("status") == "completed" and steps[0].get("conclusion") == "success":
+                return True
+    except HTTPError as exc:
+        exc.close()
+        if exc.code != 404:
+            raise
+    return False
+
+
+def require_release_ci(version, commit, tip):
+    # The historical v0.1.0 predates this workflow. Never reclassify that
+    # already published release using a subsequently introduced gate.
+    if commit != tip or not quality_passed(commit) or not public_passed(commit):
+        raise RuntimeError("Release requires current main and exact quality/public PASS")
+    if tuple(map(int, version.split("."))) >= (0, 2, 0) and not runtime_passed(commit):
+        raise RuntimeError("Release requires exact MAXIMUS runtime PASS")
+    if version == "0.2.0" and not release_020_approved(commit):
+        raise RuntimeError("Release 0.2.0 requires independent live and owner acceptance")
 
 
 def release_notes(version, commit):
@@ -359,8 +434,7 @@ def verify_release_record(record, version, notes):
 
 def publish_release(version, commit, tip, plan, opened):
     """Create-only release of the current, fully checked main. No tag-trigger dependency."""
-    if commit != tip or not quality_passed(commit) or not public_passed(commit):
-        raise RuntimeError("Release requires current main and exact quality/public PASS")
+    require_release_ci(version, commit, tip)
     if git("ls-remote", "origin", "refs/heads/main") != commit + "\trefs/heads/main":
         raise RuntimeError("Main changed before release")
     refs = current_tags()
@@ -461,8 +535,7 @@ def create_version_tag(version, commit, tip):
     if status != "missing":
         raise RuntimeError("Tag conflict; existing ref untouched")
     if is_release_version(version):
-        if commit != tip or not quality_passed(commit) or not public_passed(commit):
-            raise RuntimeError("Release tag requires current main and exact quality/public PASS")
+        require_release_ci(version, commit, tip)
         release_notes(version, commit)
         ref = "refs/tags/v" + version
         # The isolated runner uses a local annotated tag, never force or update.
@@ -500,6 +573,8 @@ def main():
     chain = first_parent_chain(tip)
     plan = tag_plan(chain, ver, lambda c: git("show", "-s", "--format=%s", c))
     refs = current_tags()
+    current_version = ver(tip)
+    waiting_020 = current_version == '0.2.0' and not release_020_approved(tip)
     lines, errors = [], []
     for version, sha in plan.items():
         status = tag_status(refs, version, sha)
@@ -513,6 +588,8 @@ def main():
             lines.append(f"OK tag v{version}")
         elif status == "conflict":
             errors.append(f"CONFLICT tag v{version}; existing ref untouched")
+        elif version == "0.2.0" and sha == tip and waiting_020:
+            lines.append("WAIT tag v0.2.0: independent live and owner acceptance not yet verified")
         elif version not in HISTORICAL and not quality_passed(sha):
             lines.append(f"WAIT tag v{version}: successful main quality run not yet available")
         elif not args.apply:
@@ -602,10 +679,11 @@ def main():
             lines.append(f"DELETED branch {name}: {reason}")
         except (subprocess.SubprocessError, RuntimeError, HTTPError, URLError, TimeoutError, ValueError) as exc:
             errors.append(f"FAILED branch {name}: {exc}")
-    current_version = ver(tip)
     if is_release_version(current_version):
         if errors:
             errors.append("BLOCKED release: maintenance has unresolved errors")
+        elif waiting_020:
+            lines.append("WAIT release v0.2.0: independent live and owner acceptance not yet verified")
         elif args.apply:
             try:
                 # Read live open PRs after branch maintenance.

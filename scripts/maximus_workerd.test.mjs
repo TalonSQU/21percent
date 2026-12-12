@@ -20,12 +20,13 @@ const endpoint='http://localhost/telegram';
 test('Bundled Worker and SQLite Durable Object on workerd, offline Telegram mock, restart and retries',async()=>{
  const data=await mkdtemp(join(tmpdir(),'maximus-worker-test-'));
  let sends=0,unexpected=0,mf,redirectNext=false,failNext=false,malformedNext=false;
+ const replies=[];
  // Every outbound fetch is intercepted by workerd's configured service. Never forward to the network.
  const outboundService=async request=>{
   if(request.url!=='https://api.telegram.org/bot'+token+'/sendMessage'||request.method!=='POST'){unexpected++;return new Response('Blocked',{status:502});}
   const body=await request.json();
   if(body.chat_id!==123||typeof body.text!=='string'){unexpected++;return new Response('Invalid',{status:400});}
-  sends++;
+  sends++;replies.push(body);
   if(redirectNext){redirectNext=false;return new Response(null,{status:302,headers:{Location:'https://blocked.invalid/'}});}
   if(failNext){failNext=false;return new Response('Unavailable',{status:502});}
   if(malformedNext){malformedNext=false;return Response.json({ok:true,result:{}});}
@@ -84,6 +85,16 @@ test('Bundled Worker and SQLite Durable Object on workerd, offline Telegram mock
   // A different user update still gets its own attempt; no global deadlock.
   assert.equal((await post(update(8))).status,200);
   assert.equal(sends,6,'new update must be processed after ambiguous outcomes');
+  const help=update(9);help.message.text='/help';help.message.entities[0].length=5;
+  assert.equal((await post(help)).status,200);
+  assert.equal(sends,7);
+  const startReply=replies[0],helpReply=replies.at(-1);
+  assert.ok(helpReply.text.includes('Как пользоваться:'));
+  assert.notEqual(startReply.text,helpReply.text);
+  for(const reply of [startReply,helpReply]){
+   assert.deepEqual(reply.reply_markup.inline_keyboard[0][0],{text:'Лекции и практикум',web_app:{url:'https://talonsqu.github.io/21percent/'}});
+   assert.deepEqual(reply.reply_markup.inline_keyboard[1][0],{text:'Лента клуба',web_app:{url:'https://talonsqu.github.io/21percent/?view=feed'}});
+  }
   assert.equal(unexpected,0,'no redirect or other outbound request may escape the mock');
  } finally {
   try{if(mf)await mf.dispose();}finally{await rm(data,{recursive:true,force:true});}

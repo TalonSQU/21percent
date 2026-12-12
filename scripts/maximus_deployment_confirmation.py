@@ -29,7 +29,7 @@ def exact_traffic(row, target):
             and versions[0]["percentage"] == 100, "DEPLOYMENT_TARGET_MISMATCH")
 
 
-def previous_deployment(read, target):
+def previous_deployment(read, target, *, expected_version=None, expected_deployment=None):
     row = latest_row(read)
     identifier, created = identity(row)
     versions = row.get("versions")
@@ -38,6 +38,9 @@ def previous_deployment(read, target):
     previous = version_id(versions[0].get("version_id"))
     exact_traffic(row, previous)
     require(previous != target, "DEPLOYMENT_TARGET_ALREADY_ACTIVE")
+    require((expected_version is None or previous == expected_version)
+            and (expected_deployment is None or identifier == expected_deployment),
+            "DEPLOYMENT_PREVIOUS_CHANGED")
     return identifier, created
 
 

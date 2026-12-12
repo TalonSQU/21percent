@@ -362,6 +362,109 @@ class MaintenanceTests(unittest.TestCase):
             historical.assert_not_called()
             push.assert_called_once_with("origin", self.sha + ":" + ref)
 
+    def test_scoped_run_must_match_workflow_repository_status_and_id(self):
+        for changes in ({"id": 0}, {"id": True}, {"path": ".github/workflows/quality.yml"},
+                        {"status": "in_progress"}, {"repository": {"full_name": "other/repo"}},
+                        {"head_repository": None}, {"head_sha": self.base},
+                        {"event": "pull_request"}, {"head_branch": "feature/test"}):
+            with self.subTest(changes=changes):
+                run = self.verified_run("maximus-runtime.yml", **changes)
+                with patch.object(m, "api", side_effect=[{"workflow_runs": [run]},
+                         {"workflow_runs": []}]):
+                    self.assertFalse(m.runtime_passed(self.sha))
+
+    def test_runtime_accepts_only_exact_main_success_or_verified_fallback(self):
+        run = self.verified_run("maximus-runtime.yml")
+        with patch.object(m, "api", return_value={"workflow_runs": [run]}) as request:
+            self.assertTrue(m.runtime_passed(self.sha))
+        request.assert_called_once_with("actions/workflows/maximus-runtime.yml/runs",
+                                        branch=m.DEFAULT, event="push", head_sha=self.sha,
+                                        status="success", per_page=100)
+        with patch.object(m, "api", side_effect=[{"workflow_runs": []},
+                         {"workflow_runs": [run]}, run]):
+            self.assertTrue(m.runtime_passed(self.sha))
+
+    def test_020_release_gate_preserves_historical_010(self):
+        with patch.object(m, "quality_passed", return_value=True), \
+                patch.object(m, "public_passed", return_value=True), \
+                patch.object(m, "runtime_passed", return_value=False) as runtime:
+            m.require_release_ci("0.1.0", self.sha, self.sha)
+            runtime.assert_not_called()
+            for version in ("0.2.0", "0.3.0", "1.0.0"):
+                with self.assertRaisesRegex(RuntimeError, "exact MAXIMUS runtime"):
+                    m.require_release_ci(version, self.sha, self.sha)
+            self.assertEqual(runtime.call_count, 3)
+        with patch.object(m, "quality_passed", return_value=True), \
+                patch.object(m, "public_passed", return_value=True), \
+                patch.object(m, "runtime_passed", return_value=True) as runtime, \
+                patch.object(m, "release_020_approved", return_value=True) as approval:
+            m.require_release_ci("0.2.0", self.sha, self.sha)
+            runtime.assert_called_once_with(self.sha)
+            approval.assert_called_once_with(self.sha)
+
+    def test_020_runtime_refusal_prevents_tag_and_release_writes(self):
+        with patch.object(m, "current_tags", return_value={}), \
+                patch.object(m, "quality_passed", return_value=True), \
+                patch.object(m, "public_passed", return_value=True), \
+                patch.object(m, "runtime_passed", return_value=False), \
+                patch.object(m, "git") as git, patch.object(m, "push") as push, \
+                patch.object(m, "urlopen") as post:
+            with self.assertRaisesRegex(RuntimeError, "exact MAXIMUS runtime"):
+                m.create_version_tag("0.2.0", self.sha, self.sha)
+            with self.assertRaisesRegex(RuntimeError, "exact MAXIMUS runtime"):
+                m.publish_release("0.2.0", self.sha, self.sha, {"0.2.0": self.sha}, [])
+            git.assert_not_called()
+            push.assert_not_called()
+            post.assert_not_called()
+
+    def release_approval_fixture(self):
+        owner = {"id": 21, "login": m.REPO.split("/")[0]}
+        run = self.verified_run(m.RELEASE_020_ACCEPTANCE, event="workflow_dispatch",
+                                run_attempt=1, actor=owner, triggering_actor=owner)
+        job = {"name": "acceptance", "run_id": 123, "head_sha": self.sha,
+               "status": "completed", "conclusion": "success",
+               "steps": [{"name": m.RELEASE_020_STEP, "status": "completed",
+                          "conclusion": "success"}]}
+        detail = dict(run)
+        def request(path, **kw):
+            return {"": {"owner": owner},
+                    "actions/workflows/" + m.RELEASE_020_ACCEPTANCE + "/runs": {"workflow_runs": [run]},
+                    "actions/runs/123": detail,
+                    "actions/runs/123/attempts/1/jobs": {"total_count": 1, "jobs": [job]}}[path]
+        return run, detail, job, request
+
+    def test_release_020_requires_exact_owner_dispatch_and_completed_acceptance_step(self):
+        _, _, _, request = self.release_approval_fixture()
+        self.assertTrue(m.release_020_approved(self.sha, request))
+        for changes in ({"head_sha": self.base}, {"event": "push"}, {"run_attempt": 2},
+                        {"actor": {"id": 22, "login": "other"}}, {"triggering_actor": None},
+                        {"path": ".github/workflows/other.yml"}, {"conclusion": "failure"}):
+            _, detail, _, request = self.release_approval_fixture()
+            detail.update(changes)
+            self.assertFalse(m.release_020_approved(self.sha, request))
+        for changes in ({"head_sha": self.base}, {"run_id": 124}, {"name": "other"},
+                        {"steps": []}, {"steps": [{"name": m.RELEASE_020_STEP,
+                          "status": "completed", "conclusion": "skipped"}]}):
+            _, _, job, request = self.release_approval_fixture()
+            job.update(changes)
+            self.assertFalse(m.release_020_approved(self.sha, request))
+
+    def test_release_020_acceptance_absence_blocks_tag_and_publish_even_with_green_ci(self):
+        with patch.object(m, "current_tags", return_value={}), \
+                patch.object(m, "quality_passed", return_value=True), \
+                patch.object(m, "public_passed", return_value=True), \
+                patch.object(m, "runtime_passed", return_value=True), \
+                patch.object(m, "release_020_approved", return_value=False), \
+                patch.object(m, "git") as git, patch.object(m, "push") as push, \
+                patch.object(m, "urlopen") as post:
+            with self.assertRaisesRegex(RuntimeError, "independent live and owner acceptance"):
+                m.create_version_tag("0.2.0", self.sha, self.sha)
+            with self.assertRaisesRegex(RuntimeError, "independent live and owner acceptance"):
+                m.publish_release("0.2.0", self.sha, self.sha, {"0.2.0": self.sha}, [])
+            git.assert_not_called()
+            push.assert_not_called()
+            post.assert_not_called()
+
     def test_release_tag_requires_annotation(self):
         ref = "refs/tags/v0.1.0"
         self.assertTrue(m.is_release_version("0.1.0"))
