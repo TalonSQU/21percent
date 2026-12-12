@@ -77,9 +77,15 @@ class Trial(unittest.TestCase):
         with patch("maximus_cutover_provenance.exact_pass", return_value=1) as ci:
             result = verify_cutover_provenance(TARGET, MAIN, record=record, request=request, command=command,
                 provenance=proof or (lambda *a: {"target": TARGET, "module_sha256": INITIAL_DIGEST}),
-                origin=lambda *a, **k: (stamp("2026-12-12T17:25:45Z"), stamp("2026-12-12T17:26:05Z")))
+                origin=lambda *a, **k: (stamp("2026-12-12T17:25:45Z"), stamp("2026-12-12T17:26:05Z")),
+                pinned_recovery=record.get("recovery") if isinstance(record, dict) else None)
         self.assertEqual(ci.call_count, 3)
         return result
+
+    def test_production_pin_cannot_be_substituted(self):
+        record, _, _, request, command = self.fixtures()
+        with self.assertRaisesRegex(Refuse, "PINNED_ACTIVATION_RECOVERY_MISMATCH"):
+            verify_cutover_provenance(TARGET, MAIN, record=record, request=request, command=command)
 
     def test_exact_trial_and_final_deployment(self):
         record, _, _, request, command = self.fixtures()

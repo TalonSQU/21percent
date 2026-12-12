@@ -22,7 +22,18 @@ ACTIVATION_RECOVERY_PATH = ".github/workflows/maximus-activation-recovery.yml"
 ACTIVATION_RECOVERY_STEP = "Recover active deployment without Cloudflare or Telegram writes"
 TRIAL_WORKFLOW = 451021560
 TRIAL_PATH = ".github/workflows/maximus-cloud-activation.yml"
-TRIAL_RECORD = None  # Pin only after reviewing recovery, rollback and reactivation logs.
+# Reviewed protected recovery log: 2026-12-12 18:01:50 UTC.
+# First write remains FAILED; successful readback is not a write acknowledgement.
+FIRST_ACTIVATION_RECOVERY = {
+    "run_id": 49007311037, "attempt": 1, "job_id": 150737877477,
+    "deployment_id": "a8519a3d-25fa-4bb3-a76b-0cce62c8bc7b",
+    "version_id": RECOVERY_RECORD["target_id"],
+    "created_on": "2026-12-12T17:26:04.223019+00:00",
+    "failed_run": ORIGIN_RUN, "failed_job": ORIGIN_JOB,
+    "status": "ACTIVE_READBACK_VERIFIED",
+    "webhook_registered": False, "write_acknowledgement_verified": False,
+}
+TRIAL_RECORD = None  # Still requires actual successful rollback and reactivation.
 
 OPERATIONS = ("rollback-before-webhook", "activate")
 STEP_NAMES = {
@@ -134,13 +145,16 @@ def verify_recovered_first_activation(record, target, failed_window, request):
 
 
 def verify_cutover_provenance(target, main, *, record=TRIAL_RECORD, request=api, command=git,
-                              provenance=verify_activation_provenance, origin=verify_failed_activation):
+                              provenance=verify_activation_provenance, origin=verify_failed_activation,
+                              pinned_recovery=FIRST_ACTIVATION_RECOVERY):
     target = version_id(target)
     require(target == RECOVERY_RECORD["target_id"] and isinstance(main, str)
             and SHA.fullmatch(main), "EXACT_TARGET_AND_MAIN_REQUIRED")
     require(isinstance(record, dict) and set(record) == {"source_sha", "target_id", "digest", "recovery", "runs"}
             and record["source_sha"] == TRIAL_SHA and record["target_id"] == target
             and record["digest"] == INITIAL_DIGEST, "TRIAL_EVIDENCE_REQUIRED")
+    require(isinstance(pinned_recovery, dict) and record["recovery"] == pinned_recovery,
+            "PINNED_ACTIVATION_RECOVERY_MISMATCH")
     runs = record["runs"]
     require(isinstance(runs, list) and len(runs) == 2, "TRIAL_EVIDENCE_REQUIRED")
     require(command("rev-parse", "HEAD") == main
