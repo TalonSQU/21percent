@@ -6,8 +6,9 @@ origin and read-only recovery, failed rollback and read-only recovery,
 then a successful reactivation on the corrected source.
 No Telegram or Cloudflare writes. No record means fail closed.
 """
-from maximus_deploy import require, exact_pass, WORKFLOWS
+from maximus_deploy import require, Refuse, exact_pass, WORKFLOWS
 from maximus_activate import DEPLOYMENTS
+from maximus_deployment_confirmation import latest_row, identity, exact_traffic
 from maximus_rollback_recovery import verify_failed_rollback, ROLLBACK_RUN, ROLLBACK_JOB
 from maximus_activation_recovery import ORIGIN_RUN, ORIGIN_JOB, verify_failed_activation
 from maximus_stage import INITIAL_DIGEST
@@ -257,19 +258,21 @@ def verify_cutover_provenance(target, main, *, record=TRIAL_RECORD, request=api,
 
 
 def verify_trial_deployment(read, target, deployment_id):
-    """Tie the exact current 100% deployment to the reviewed reactivation."""
+    """Tie canonical list/detail/list evidence to the reviewed reactivation."""
     target, deployment_id = version_id(target), version_id(deployment_id)
-    result = read(DEPLOYMENTS + "?per_page=1").get("result")
-    require(isinstance(result, dict), "DEPLOYMENT_READBACK_REQUIRED")
-    deployments = result.get("deployments")
-    require(isinstance(deployments, list) and bool(deployments)
-            and isinstance(deployments[0], dict), "DEPLOYMENT_READBACK_REQUIRED")
-    current = deployments[0]
-    versions = current.get("versions")
-    require(current.get("id") == deployment_id and isinstance(versions, list)
-            and len(versions) == 1 and isinstance(versions[0], dict)
-            and versions[0].get("version_id") == target
-            and versions[0].get("percentage") == 100, "TRIAL_DEPLOYMENT_CHANGED")
+    def check(row):
+        actual, created = identity(row)
+        require(actual == deployment_id and row.get("source") == "api"
+                and row.get("strategy") == "percentage", "TRIAL_DEPLOYMENT_CHANGED")
+        exact_traffic(row, target)
+        return actual, created
+    try:
+        first = check(latest_row(read))
+        detail = check(read(DEPLOYMENTS + "/" + deployment_id).get("result"))
+        last = check(latest_row(read))
+        require(first == detail == last, "TRIAL_DEPLOYMENT_CHANGED")
+    except Exception:
+        raise Refuse("TRIAL_DEPLOYMENT_CHANGED") from None
     return True
 
 

@@ -203,18 +203,43 @@ class Trial(unittest.TestCase):
             self.execute(record, request, command, rollback_origin=refused)
 
     def test_current_exact_deployment_is_required(self):
-        for current in ({"id": IDS[2], "versions": [{"version_id": TARGET, "percentage": 100}]},
-                        {"id": IDS[1], "versions": [{"version_id": TARGET, "percentage": 100}]},
-                        {"id": IDS[2], "versions": [{"version_id": INITIAL_VERSION, "percentage": 100}]},
-                        {"id": IDS[2], "versions": [{"version_id": TARGET, "percentage": 90}]}):
-            def read(path):
-                self.assertEqual(path, DEPLOYMENTS + "?per_page=1")
-                return {"result": {"deployments": [current]}}
-            if current["id"] == IDS[2] and current["versions"] == [{"version_id": TARGET, "percentage": 100}]:
-                self.assertTrue(verify_trial_deployment(read, TARGET, IDS[2]))
-            else:
+        current = {"id": IDS[2], "source": "api", "strategy": "percentage",
+                   "created_on": "2026-12-12T18:35:12Z",
+                   "versions": [{"version_id": TARGET, "percentage": 100}]}
+        calls = []
+        def read(path):
+            calls.append(path)
+            return {"result": {"deployments": [current]} if path.endswith("?per_page=1") else current}
+        self.assertTrue(verify_trial_deployment(read, TARGET, IDS[2]))
+        self.assertEqual(calls, [DEPLOYMENTS+"?per_page=1", DEPLOYMENTS+"/"+IDS[2], DEPLOYMENTS+"?per_page=1"])
+
+    def test_any_inconsistent_deployment_observation_refuses(self):
+        current = {"id": IDS[2], "source": "api", "strategy": "percentage",
+                   "created_on": "2026-12-12T18:35:12Z",
+                   "versions": [{"version_id": TARGET, "percentage": 100}]}
+        faults = (
+            {"id": IDS[1]}, {"source": "other"}, {"strategy": "other"},
+            {"created_on": "invalid"}, {"versions": [{"version_id": INITIAL_VERSION, "percentage": 100}]},
+            {"versions": [{"version_id": TARGET, "percentage": 90}]},
+            {"versions": [{"version_id": TARGET, "percentage": "100"}]},
+        )
+        for fault in faults:
+            for index in range(3):
+                calls = []
+                def read(path):
+                    row = current | fault if len(calls) == index else current
+                    calls.append(path)
+                    return {"result": {"deployments": [row]} if path.endswith("?per_page=1") else row}
                 with self.assertRaisesRegex(Refuse, "TRIAL_DEPLOYMENT_CHANGED"):
                     verify_trial_deployment(read, TARGET, IDS[2])
+        for index in range(3):
+            calls = []
+            def read(path):
+                row = current | {"created_on": "2026-12-12T18:35:13Z"} if len(calls) == index else current
+                calls.append(path)
+                return {"result": {"deployments": [row]} if path.endswith("?per_page=1") else row}
+            with self.assertRaisesRegex(Refuse, "TRIAL_DEPLOYMENT_CHANGED"):
+                verify_trial_deployment(read, TARGET, IDS[2])
 
 
     def bridge(self, *, deployment_ids=None, mains=None, proof=None, evidence=None):
@@ -239,11 +264,19 @@ class Trial(unittest.TestCase):
         def inventory(read, target):
             self.assertEqual(target, TARGET)
             calls.append("inventory")
+        reads = 0
+        current = None
         def read(path):
-            self.assertEqual(path, DEPLOYMENTS + "?per_page=1")
-            calls.append("deployment")
-            return {"result": {"deployments": [{"id": next(deployments),
-                    "versions": [{"version_id": TARGET, "percentage": 100}]}]}}
+            nonlocal reads, current
+            if reads % 3 == 0:
+                current = {"id": next(deployments), "source": "api", "strategy": "percentage",
+                           "created_on": "2026-12-12T18:35:12Z",
+                           "versions": [{"version_id": TARGET, "percentage": 100}]}
+            detail = reads % 3 == 1
+            self.assertEqual(path, DEPLOYMENTS + "/" + IDS[2] if detail else DEPLOYMENTS + "?per_page=1")
+            calls.append("deployment_detail" if detail else "deployment")
+            reads += 1
+            return {"result": current if detail else {"deployments": [current]}}
         def verify(read, target, secret, *, digest):
             self.assertEqual((target, digest), (TARGET, INITIAL_DIGEST))
             calls.append("probe")
@@ -255,8 +288,8 @@ class Trial(unittest.TestCase):
     def test_registration_bridge_checks_both_boundaries(self):
         result, expected, calls = self.bridge()
         self.assertEqual(result, expected)
-        self.assertEqual(calls, ["trial", "main", "inventory", "deployment",
-                                 "probe", "main", "inventory", "deployment"])
+        self.assertEqual(calls, ["trial", "main", "inventory", "deployment", "deployment_detail", "deployment",
+                                 "probe", "main", "inventory", "deployment", "deployment_detail", "deployment"])
 
     def test_registration_bridge_rejects_replaced_deployment(self):
         for ids in ([IDS[1], IDS[2]], [IDS[2], IDS[1]]):
