@@ -104,7 +104,7 @@ class StagingCloudflare(Cloudflare):
         return {"result": {"id": version_id(data["result"].get("id"))}}
 
 
-def read_telegram_state(token, opener):
+def read_telegram_state(token, opener, *, registered_profile=False):
     require(isinstance(token, str) and TOKEN.fullmatch(token) is not None,
             "INVALID_TELEGRAM_CREDENTIALS")
     def call(method):
@@ -126,8 +126,11 @@ def read_telegram_state(token, opener):
     require(me.get("is_bot") is True and isinstance(me.get("username"), str)
             and me["username"].lower() == "maximusmd_bot", "TELEGRAM_IDENTITY_MISMATCH")
     info = call("getWebhookInfo")
-    return {"identity": True, **{k: info.get(k) for k in
-            ("url", "has_custom_certificate", "pending_update_count")}}
+    keys = ("url", "has_custom_certificate", "pending_update_count")
+    if registered_profile:
+        keys += ("max_connections", "allowed_updates", "last_error_date",
+                 "last_synchronization_error_date")
+    return {"identity": True, **{k: info.get(k) for k in keys}}
 
 
 def telegram_absent(token, opener):
