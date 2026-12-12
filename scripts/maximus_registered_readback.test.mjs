@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {runRegisteredReadback} from './maximus_registered_readback.mjs';
+import {runRegisteredReadback,readbackContextOK} from './maximus_registered_readback.mjs';
 import {createTelegramReadOnlyTransport} from './maximus_webhook_transport.mjs';
 import {APPROVED_WEBHOOK} from './maximus_telegram_readiness.mjs';
 import {portal,username} from '../bot/maximus.mjs';
@@ -70,4 +70,16 @@ test('Malformed token and network failure remain sanitized review',async()=>{
  assert.equal((await runRegisteredReadback('short',{fetcher})).status,'REVIEW');assert.equal(calls,0);
  const r=await runRegisteredReadback(token,{fetcher});
  assert.equal(r.status,'REVIEW');assert.equal(calls,1);assert.ok(!JSON.stringify(r).includes(token));
+});
+
+test('Readback CLI admits only exact manual main workflow context',()=>{
+ const sha='a'.repeat(40);
+ const env={EXPECTED_SHA:sha,GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:'TalonSQU/21percent',
+  GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_SHA:sha,GITHUB_WORKFLOW_SHA:sha,
+  GITHUB_WORKFLOW_REF:'TalonSQU/21percent/.github/workflows/maximus-webhook-readback.yml@refs/heads/main'};
+ assert.equal(readbackContextOK(env),true);
+ for(const patch of [{EXPECTED_SHA:sha+'\n'},{GITHUB_ACTIONS:'false'},{GITHUB_REPOSITORY:'other/repo'},
+  {GITHUB_REF:'refs/heads/feature'},{GITHUB_EVENT_NAME:'push'},{GITHUB_SHA:'b'.repeat(40)},
+  {GITHUB_WORKFLOW_SHA:'b'.repeat(40)},{GITHUB_WORKFLOW_REF:'other'}])
+  assert.equal(readbackContextOK({...env,...patch}),false);
 });

@@ -49,8 +49,19 @@ export async function runRegisteredReadback(token,{fetcher=fetch}={}){
  try{return await verifyRegisteredTelegram(createTelegramReadOnlyTransport(token,{fetcher}));}
  catch{return review('REGISTERED_READBACK_REFUSED');}
 }
+// Only the protected readback workflow may invoke the CLI. The testable
+// transport above is deliberately independent of GitHub.
+export function readbackContextOK(env){
+ const sha=env.EXPECTED_SHA;
+ return typeof sha==='string'&&sha.length===40&&/^[0-9a-f]{40}$/.test(sha)&&
+ env.GITHUB_ACTIONS==='true'&&env.GITHUB_REPOSITORY==='TalonSQU/21percent'&&
+ env.GITHUB_REF==='refs/heads/main'&&env.GITHUB_EVENT_NAME==='workflow_dispatch'&&
+ env.GITHUB_SHA===sha&&env.GITHUB_WORKFLOW_SHA===sha&&
+ env.GITHUB_WORKFLOW_REF==='TalonSQU/21percent/.github/workflows/maximus-webhook-readback.yml@refs/heads/main';
+}
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
- const result=await runRegisteredReadback(process.env.MAXIMUS_BOT_TOKEN);
+ const result=readbackContextOK(process.env)?
+  await runRegisteredReadback(process.env.MAXIMUS_BOT_TOKEN):review('UNTRUSTED_READBACK_CONTEXT');
  console.log(JSON.stringify({event:'MAXIMUS_REGISTERED_READBACK',...result}));
  process.exitCode=result.status==='REGISTERED_CONFIGURATION_VERIFIED'?0:2;
 }
