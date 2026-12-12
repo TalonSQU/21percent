@@ -21,6 +21,42 @@ class Response(BytesIO):
         self.headers["cf-mitigated"] = challenge
 
 
+def confirmation_fixture(cf, target, *, response_id=DEPLOYMENT, fault=""):
+    """Read-only fake: previous -> latest -> detail -> latest."""
+    previous_id = "22345678-1234-1234-1234-123456789abc"
+    if previous_id == DEPLOYMENT:
+        previous_id = "32345678-1234-1234-1234-123456789abc"
+    previous_target = INITIAL_VERSION if target != INITIAL_VERSION else TARGET
+    previous = {"id": previous_id, "created_on": "2026-12-12T18:00:00Z",
+                "versions": [{"version_id": previous_target, "percentage": 100}]}
+    row = {"id": response_id, "created_on": "2026-12-12T18:01:00Z",
+           "source": "api", "strategy": "percentage",
+           "versions": [{"version_id": target, "percentage": 100}]}
+    calls = []
+    def read(path):
+        calls.append(path)
+        if path == DEPLOYMENTS + "?per_page=1":
+            if len(calls) == 1:
+                return {"result": {"deployments": [previous]}}
+            value = dict(row)
+            if fault == "stale_id":
+                value["id"] = previous_id
+            if fault == "changed_last" and len(calls) == 4:
+                value["id"] = previous_id
+            if fault == "old_time":
+                value["created_on"] = previous["created_on"]
+            if fault == "wrong_target":
+                value["versions"] = previous["versions"]
+            if fault == "split":
+                value["versions"] = [{"version_id": target, "percentage": 99}]
+            return {"result": {"deployments": [value]}}
+        if path == DEPLOYMENTS + "/" + response_id:
+            return {"result": row | ({"strategy": "other"} if fault == "detail" else {})}
+        raise AssertionError("Unexpected read")
+    cf.read = read
+    return calls
+
+
 class ActivationTransport(unittest.TestCase):
     def test_exact_deployment_only(self):
         cf = ActivationCloudflare("a" * 32, "synthetic-token", TARGET)
@@ -32,6 +68,7 @@ class ActivationTransport(unittest.TestCase):
                 return BytesIO(json.dumps({"success": True, "result": {"id": DEPLOYMENT,
                     **expected, "secret": SECRET}}).encode())
         cf.opener = Opener()
+        reads = confirmation_fixture(cf, TARGET)
         result = cf.create_deployment(DEPLOYMENTS, expected)
         self.assertEqual(result["result"], {"id": DEPLOYMENT, **expected})
         self.assertEqual(requests[0].get_method(), "POST")
@@ -43,6 +80,7 @@ class ActivationTransport(unittest.TestCase):
             with self.assertRaisesRegex(Refuse, "UNAPPROVED_DEPLOYMENT_WRITE"):
                 cf.create_deployment(path, payload)
         self.assertEqual(len(requests), 1)
+        self.assertEqual(len(reads), 4)
 
     def test_ambiguous_write_raises_once_without_leaking_body(self):
         cf = ActivationCloudflare("a" * 32, "synthetic-token", TARGET)
@@ -52,6 +90,7 @@ class ActivationTransport(unittest.TestCase):
                 calls.append(request)
                 raise HTTPError(request.full_url, 500, SECRET, Message(), BytesIO(SECRET.encode()))
         cf.opener = Opener()
+        confirmation_fixture(cf, TARGET)
         with self.assertRaisesRegex(Refuse, "DEPLOY_WRITE_UNCERTAIN") as error:
             cf.create_deployment(DEPLOYMENTS, {"strategy": "percentage",
                 "versions": [{"version_id": TARGET, "percentage": 100}]})
@@ -68,6 +107,7 @@ class ActivationTransport(unittest.TestCase):
                     calls.append(request)
                     return BytesIO(json.dumps({"success": True, "result": result}).encode())
             cf.opener = Opener()
+            confirmation_fixture(cf, TARGET, fault="detail")
             payload = {"strategy": "percentage", "versions": [{"version_id": TARGET, "percentage": 100}]}
             out = StringIO()
             with redirect_stdout(out), self.assertRaisesRegex(Refuse, "DEPLOY_WRITE_UNCERTAIN"):
@@ -78,6 +118,40 @@ class ActivationTransport(unittest.TestCase):
             with self.assertRaisesRegex(Refuse, "DEPLOYMENT_WRITE_ALREADY_ATTEMPTED"):
                 cf.create_deployment(DEPLOYMENTS, payload)
             self.assertEqual(len(calls), 1)
+
+    def test_id_only_acknowledgement_needs_all_canonical_reads(self):
+        for fault in ("", "stale_id", "changed_last", "old_time", "wrong_target", "split", "detail"):
+            cf = ActivationCloudflare("a" * 32, "synthetic-token", TARGET)
+            posts = []
+            class Opener:
+                def open(self, request, timeout):
+                    posts.append(request)
+                    return BytesIO(json.dumps({"success": True, "result": {"id": DEPLOYMENT}}).encode())
+            cf.opener = Opener()
+            reads = confirmation_fixture(cf, TARGET, fault=fault)
+            payload = {"strategy": "percentage", "versions": [{"version_id": TARGET, "percentage": 100}]}
+            if not fault:
+                self.assertEqual(cf.create_deployment(DEPLOYMENTS, payload)["result"], {"id": DEPLOYMENT, **payload})
+                self.assertEqual(len(reads), 4)
+            else:
+                with self.assertRaisesRegex(Refuse, "DEPLOY_WRITE_UNCERTAIN"):
+                    cf.create_deployment(DEPLOYMENTS, payload)
+            with self.assertRaisesRegex(Refuse, "DEPLOYMENT_WRITE_ALREADY_ATTEMPTED"):
+                cf.create_deployment(DEPLOYMENTS, payload)
+            self.assertEqual(len(posts), 1)
+
+    def test_already_active_refuses_before_write(self):
+        cf = ActivationCloudflare("a" * 32, "synthetic-token", TARGET)
+        cf.read = lambda path: {"result": {"deployments": [
+            {"id": DEPLOYMENT, "created_on": "2026-12-12T18:00:00Z",
+             "versions": [{"version_id": TARGET, "percentage": 100}]}]}}
+        class Opener:
+            def open(self, request, timeout):
+                self.fail("unexpected write")
+        cf.opener = Opener()
+        with self.assertRaisesRegex(Refuse, "DEPLOYMENT_TARGET_ALREADY_ACTIVE"):
+            cf.create_deployment(DEPLOYMENTS, {"strategy": "percentage",
+                "versions": [{"version_id": TARGET, "percentage": 100}]})
 
     def test_probes_use_empty_json_exact_url_and_header_only_on_second(self):
         calls = []
