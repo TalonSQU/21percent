@@ -57,6 +57,8 @@ jobs:
         run: python3 -m unittest discover -s scripts -p test_maximus_recovered_provenance.py -v
       - name: Test ambiguous activation recovery without external calls
         run: python3 -m unittest discover -s scripts -p test_maximus_activation_recovery.py -v
+      - name: Test ambiguous rollback recovery without external calls
+        run: python3 -m unittest discover -s scripts -p test_maximus_rollback_recovery.py -v
       - name: Test first-rollout rollback without external calls
         run: python3 -m unittest discover -s scripts -p test_maximus_rollback.py -v
       - name: Test webhook cutover contract without external calls

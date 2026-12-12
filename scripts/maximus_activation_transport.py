@@ -7,7 +7,8 @@ import json
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener
 from maximus_deploy import Cloudflare, NoRedirect, PROBE_AGENT, WORKER, require, Refuse, active_version, preflight
-from maximus_activate import APPROVED_URL, DEPLOYMENTS, VERSIONS, deployment_ack
+from maximus_activate import APPROVED_URL, DEPLOYMENTS, VERSIONS
+from maximus_deployment_confirmation import previous_deployment, confirm_deployment
 from maximus_stage import SECRET, INITIAL_DIGEST, bindings_by_name, verify_staged
 from maximus_version_safety import INITIAL_VERSION, version_id
 
@@ -24,6 +25,7 @@ class _ExactDeploymentCloudflare(Cloudflare):
         require(path == DEPLOYMENTS and payload == expected, "UNAPPROVED_DEPLOYMENT_WRITE")
         require(not self.write_attempted, "DEPLOYMENT_WRITE_ALREADY_ATTEMPTED")
         self.write_attempted = True
+        previous = previous_deployment(self.read, self.target)
         request = Request(self.base + DEPLOYMENTS,
                           data=json.dumps(expected, separators=(",", ":")).encode(),
                           headers={"Authorization": "Bearer " + self.token,
@@ -43,26 +45,30 @@ class _ExactDeploymentCloudflare(Cloudflare):
         except (URLError, OSError, ValueError):
             print("MAXIMUS_DEPLOY_ACK_PROFILE", "transport_or_json_error", flush=True)
             raise Refuse("DEPLOY_WRITE_UNCERTAIN_READBACK_REQUIRED") from None
+        # The real API has returned success + ID but a different result shape.
+        # Treat POST only as an acknowledgement of that ID. Do not infer traffic
+        # from it: independently require canonical list/detail/list agreement.
+        result = data.get("result") if isinstance(data, dict) else None
+        obj = result if isinstance(result, dict) else {}
+        from maximus_deploy import UUID
+        flags = (
+            ("success", isinstance(data, dict) and data.get("success") is True),
+            ("result_object", isinstance(result, dict)),
+            ("id_valid", isinstance(obj.get("id"), str) and UUID.fullmatch(obj["id"]) is not None),
+            ("strategy_exact", obj.get("strategy") == "percentage"),
+            ("versions_exact", obj.get("versions") == expected["versions"]),
+        )
+        print("MAXIMUS_DEPLOY_ACK_PROFILE", " ".join(
+            key + "=" + str(int(value)) for key, value in flags), flush=True)
+        require(all(value for _, value in flags[:3]), "DEPLOY_WRITE_UNCERTAIN_READBACK_REQUIRED")
         try:
-            deployment = deployment_ack(data, self.target)
-        except Refuse:
-            # Only fixed boolean shape checks, never raw values or response fields.
-            result = data.get("result") if isinstance(data, dict) else None
-            obj = result if isinstance(result, dict) else {}
-            versions = obj.get("versions")
-            from maximus_deploy import UUID
-            flags = (
-                ("success", isinstance(data, dict) and data.get("success") is True),
-                ("result_object", isinstance(result, dict)),
-                ("id_valid", isinstance(obj.get("id"), str) and UUID.fullmatch(obj["id"]) is not None),
-                ("strategy_exact", obj.get("strategy") == "percentage"),
-                ("versions_exact", versions == expected["versions"]),
-            )
-            print("MAXIMUS_DEPLOY_ACK_PROFILE", " ".join(
-                key + "=" + str(int(value)) for key, value in flags), flush=True)
+            deployment = confirm_deployment(self.read, obj["id"], self.target, previous)
+        except Exception:
             raise Refuse("DEPLOY_WRITE_UNCERTAIN_READBACK_REQUIRED") from None
-        # Discard all other response fields.
+        print("MAXIMUS_DEPLOY_CONFIRMATION", "EXACT_LIST_DETAIL_LIST_VERIFIED", flush=True)
+        # Return only a canonical response derived from verified GET evidence.
         return {"success": True, "result": {"id": deployment, **expected}}
+
 
 
 class ActivationCloudflare(_ExactDeploymentCloudflare):
