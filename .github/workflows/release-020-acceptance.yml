@@ -1,0 +1,117 @@
+name: Release 0.2.0 acceptance
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact reviewed prepublication main 0.2.0 SHA
+        type: string
+        required: true
+      confirmation:
+        description: ACCEPT_RELEASE_020
+        type: string
+        required: true
+
+      target_version:
+        description: Exact new enabled UUID from successful staging
+        type: string
+        required: true
+      stage_run_id:
+        description: Successful MAXIMUS live stage run ID
+        type: string
+        required: true
+
+      activation_run_id:
+        description: Successful MAXIMUS live activate run ID
+        type: string
+        required: true
+      deployment_id:
+        description: Exact active deployment UUID from activation
+        type: string
+        required: true
+      owner_test:
+        description: NEW_START_HELP_FEED_MINIAPP_PC_OFF_PASS after actual fresh commands and both entrypoints
+        type: string
+        required: true
+      release_scope:
+        description: APPROVE_FIRST_CLOUD_SCOPE only after reading RELEASE_020_ACCEPTANCE.md
+        type: string
+        required: true
+      privacy_review:
+        description: OWNER_REVIEWED_PRIVACY_AND_CONTACT after actual policy and private contact review
+        type: string
+        required: true
+      network_acceptance:
+        description: Actual mobile RF access test status
+        type: choice
+        options:
+          - RF_NO_VPN_NOT_VERIFIED
+          - RF_NO_VPN_PASS
+        default: RF_NO_VPN_NOT_VERIFIED
+        required: true
+
+permissions: {}
+concurrency:
+  group: maximus-production
+  cancel-in-progress: false
+
+jobs:
+  acceptance:
+    if: github.repository == 'TalonSQU/21percent' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: maximus-production
+    permissions:
+      contents: read
+      actions: read
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903
+        with:
+          node-version: '22.23.5'
+          package-manager-cache: false
+      - name: Test live acceptance and admission
+        run: |
+          python3 -m unittest discover -s scripts -p test_maximus_live_stage.py -v
+          python3 -m unittest discover -s scripts -p test_maximus_live_entry.py -v
+          python3 -m unittest discover -s scripts -p test_maximus_live_activate.py -v
+          python3 -m unittest discover -s scripts -p test_maximus_live_acceptance.py -v
+      - name: Rebuild exact reviewed candidate without cloud credentials
+        run: |
+          test "$(node --version)" = v22.23.5
+          test "$(npm --version)" = 10.9.9
+          echo 'b90734079d068d2ca6fdb636bef9e7acdf294f07592832a552a25bac98847983  package-lock.json' | sha256sum --check
+          npm ci --no-audit --no-fund
+          ./node_modules/.bin/wrangler deploy --dry-run --outdir "$RUNNER_TEMP/maximus-bundle"
+          python3 scripts/maximus_release_bundle.py --bundle-dir "$RUNNER_TEMP/maximus-bundle"
+      - name: Verify published portal exact bytes
+        run: python3 scripts/check_public_portal.py --expect-current --attempts 3
+      - name: Independently verify registered Telegram configuration
+        env:
+          MAXIMUS_BOT_TOKEN: ${{ secrets.MAXIMUS_BOT_TOKEN }}
+        run: |
+          node --input-type=module -e 'import {runRegisteredReadback} from "./scripts/maximus_registered_readback.mjs";const r=await runRegisteredReadback(process.env.MAXIMUS_BOT_TOKEN);console.log(JSON.stringify({event:"MAXIMUS_REGISTERED_READBACK",...r}));if(r.status!=="REGISTERED_CONFIGURATION_VERIFIED")process.exitCode=2;'
+      - name: Verify live update and owner acceptance
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          LIVE_CONFIRMATION: ${{ inputs.confirmation }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          MAXIMUS_BOT_TOKEN: ${{ secrets.MAXIMUS_BOT_TOKEN }}
+          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+          TARGET_VERSION: ${{ inputs.target_version }}
+          STAGE_RUN_ID: ${{ inputs.stage_run_id }}
+          ACTIVATION_RUN_ID: ${{ inputs.activation_run_id }}
+          DEPLOYMENT_ID: ${{ inputs.deployment_id }}
+          OWNER_TEST: ${{ inputs.owner_test }}
+          RELEASE_SCOPE: ${{ inputs.release_scope }}
+          PRIVACY_REVIEW: ${{ inputs.privacy_review }}
+          NETWORK_ACCEPTANCE: ${{ inputs.network_acceptance }}
+        run: python3 scripts/maximus_live_acceptance.py --bundle-dir "$RUNNER_TEMP/maximus-bundle"

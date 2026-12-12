@@ -81,6 +81,8 @@ jobs:
           ./node_modules/.bin/wrangler deploy --dry-run --outdir "$RUNNER_TEMP/maximus-bundle"
       - name: Test trusted live prepublication admission
         run: python3 -m unittest discover -s scripts -p test_maximus_live_entry.py -v
+      - name: Test independent live release acceptance
+        run: python3 -m unittest discover -s scripts -p test_maximus_live_acceptance.py -v
       - name: Test live activation and successful stage provenance
         run: python3 -m unittest discover -s scripts -p test_maximus_live_activate.py -v
       - name: Test first enabled live update without external calls

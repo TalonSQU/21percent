@@ -82,9 +82,9 @@ def admit(env, workflow, *, request=api, command=git, ci=exact_pass, version=Non
         require(owner_run(run, sha, workflow, owner, first=first)
                 and run.get("id") == rid and run.get("workflow_id") == wid,
                 "LIVE_RUN_NOT_VERIFIED")
+        tag = request("git/ref/tags/v0.1.99").get("object") or {}
         require(request("branches/main").get("commit", {}).get("sha") == sha
-                and request("git/ref/tags/v0.1.99").get("object") == {"type": "commit", "sha": BASE,
-                    "url": "https://api.github.com/repos/" + REPO + "/git/commits/" + BASE}
+                and tag.get("type") == "commit" and tag.get("sha") == BASE
                 and request("git/matching-refs/tags/v0.2.0") == [],
                 "LIVE_SOURCE_OR_TAG_CHANGED")
     boundary()
