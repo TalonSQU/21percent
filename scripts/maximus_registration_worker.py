@@ -60,6 +60,7 @@ def check_registration_context(env, expected, target, *, request=api):
             and env.get("GITHUB_WORKFLOW_REF") == REPO + "/" + WORKFLOW + "@refs/heads/main"
             and env.get("GITHUB_WORKFLOW_SHA") == expected
             and env.get("GITHUB_RUN_ATTEMPT") == "1"
+            and env.get("GITHUB_RUN_NUMBER") == "1"
             and isinstance(run_id, str) and re.fullmatch(r"[1-9][0-9]{0,19}", run_id)
             and env.get("CUTOVER_CONFIRMATION") == CONFIRMATION,
             "TRUSTED_REGISTRATION_WORKFLOW_REQUIRED")
@@ -73,11 +74,14 @@ def check_registration_context(env, expected, target, *, request=api):
     # Conservative first-ever run only; even a prior failed/ambiguous dispatch
     # requires a separate reviewed recovery decision, never an automatic retry.
     require(history.get("total_count") == 1 and isinstance(rows, list) and len(rows) == 1
-            and isinstance(rows[0], dict) and rows[0].get("id") == run_id,
+            and isinstance(rows[0], dict) and rows[0].get("id") == run_id
+            and type(rows[0].get("run_number")) is int and rows[0]["run_number"] == 1,
             "REGISTRATION_HISTORY_REQUIRES_REVIEW")
     run = request("actions/runs/" + str(run_id))
     require(isinstance(run, dict) and run.get("id") == run_id
-            and run.get("run_attempt") == 1 and run.get("workflow_id") == wf_id
+            and type(run.get("run_attempt")) is int and run["run_attempt"] == 1
+            and type(run.get("run_number")) is int and run["run_number"] == 1
+            and run.get("workflow_id") == wf_id
             and run.get("path") == WORKFLOW and run.get("event") == "workflow_dispatch"
             and run.get("head_branch") == "main" and run.get("head_sha") == expected
             and run.get("status") == "in_progress" and run.get("conclusion") is None

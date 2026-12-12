@@ -41,8 +41,21 @@ REACTIVATION_SOURCE_VERSION = "0.1.98"
 ROLLBACK_RECOVERY_WORKFLOW = 451391852
 ROLLBACK_RECOVERY_PATH = ".github/workflows/maximus-rollback-recovery.yml"
 ROLLBACK_RECOVERY_STEP = "Recover disabled deployment without Cloudflare or Telegram writes"
-ROLLBACK_RECOVERY_RECORD = None
-TRIAL_RECORD = None  # Await actual rollback recovery and successful reactivation.
+# Reviewed exact recovery log 2026-12-12T19:00:12.2789257Z, attempt 1.
+ROLLBACK_RECOVERY_RECORD = {
+    "run_id": 49013313134, "attempt": 1, "job_id": 150757586383,
+    "deployment_id": "8e100475-4e83-4a79-b69c-f9c587b8157d",
+    "version_id": INITIAL_VERSION,
+    "staged_version": RECOVERY_RECORD["target_id"],
+    "module_sha256": INITIAL_DIGEST,
+    "created_on": "2026-12-12T18:09:12.243616+00:00",
+    "previous_deployment_id": FIRST_ACTIVATION_RECOVERY["deployment_id"],
+    "failed_run": ROLLBACK_RUN, "failed_job": ROLLBACK_JOB,
+    "status": "DISABLED_READBACK_VERIFIED",
+    "enabled": False, "webhook_registered": False,
+    "write_acknowledgement_verified": False, "disabled_probes_verified": True,
+}
+TRIAL_RECORD = None  # Await exact successful reactivation.
 
 OPERATIONS = ("activate",)
 STEP_NAMES = {

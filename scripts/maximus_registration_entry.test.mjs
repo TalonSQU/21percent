@@ -7,7 +7,7 @@ import {portal,username} from '../bot/maximus.mjs';
 const sha='a'.repeat(40), token='123456789:synthetic_token_12345678901234567890';
 const secret='synthetic_webhook_secret_12345678901234567890';
 const env={GITHUB_ACTIONS:'true',GITHUB_REPOSITORY:'TalonSQU/21percent',GITHUB_REF:'refs/heads/main',
- GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_SHA:sha,GITHUB_WORKFLOW_SHA:sha,GITHUB_RUN_ATTEMPT:'1',
+ GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_SHA:sha,GITHUB_WORKFLOW_SHA:sha,GITHUB_RUN_ATTEMPT:'1',GITHUB_RUN_NUMBER:'1',
  GITHUB_WORKFLOW_REF:'TalonSQU/21percent/.github/workflows/maximus-webhook-registration.yml@refs/heads/main',
  GITHUB_RUN_ID:'123',EXPECTED_SHA:sha,TARGET_VERSION:TARGET,CUTOVER_CONFIRMATION:CONFIRMATION,
  MAXIMUS_BOT_TOKEN:token,TELEGRAM_WEBHOOK_SECRET:secret,GH_TOKEN:'synthetic-gh',
@@ -40,13 +40,14 @@ test('Verifier uses fixed no-shell process, bounded output and excludes bot toke
   assert.equal(exe,'python3');assert.equal(args.length,1);assert.ok(args[0].endsWith('maximus_registration_worker.py'));
   assert.equal(opts.shell,false);assert.equal(opts.maxBuffer,32768);assert.equal(opts.timeout,150000);
   assert.equal(opts.env.TELEGRAM_WEBHOOK_SECRET,secret);
+  assert.equal(opts.env.GITHUB_RUN_NUMBER,'1');
   assert.ok(!Object.hasOwn(opts.env,'MAXIMUS_BOT_TOKEN')&&!Object.hasOwn(opts.env,'UNRELATED_SECRET'));
   return JSON.stringify(evidence);
  }});
  assert.deepEqual(verify(),evidence);
 });
 test('Untrusted context refuses before any external call',async()=>{
- for(const patch of [{GITHUB_RUN_ATTEMPT:'2'},{GITHUB_REF:'refs/heads/feature'},
+ for(const patch of [{GITHUB_RUN_ATTEMPT:'2'},{GITHUB_RUN_NUMBER:'2'},{GITHUB_RUN_NUMBER:undefined},{GITHUB_REF:'refs/heads/feature'},
   {GITHUB_WORKFLOW_REF:'other'},{CUTOVER_CONFIRMATION:'no'},{TARGET_VERSION:'other'},
   {GITHUB_WORKFLOW_SHA:'b'.repeat(40)}]){
   let calls=0;

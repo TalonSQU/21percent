@@ -20,14 +20,14 @@ const validEvidence=value=>value&&typeof value==='object'&&!Array.isArray(value)
  Object.entries(expectedEvidence).every(([key,v])=>Object.hasOwn(value,key)&&value[key]===v);
 const allowEnv=['PATH','HOME','LANG','LC_ALL','GITHUB_ACTIONS','GITHUB_REPOSITORY','GITHUB_REF',
  'GITHUB_EVENT_NAME','GITHUB_SHA','GITHUB_WORKFLOW_REF','GITHUB_WORKFLOW_SHA','GITHUB_RUN_ID',
- 'GITHUB_RUN_ATTEMPT','EXPECTED_SHA','TARGET_VERSION','CUTOVER_CONFIRMATION','GH_TOKEN',
+ 'GITHUB_RUN_ATTEMPT','GITHUB_RUN_NUMBER','EXPECTED_SHA','TARGET_VERSION','CUTOVER_CONFIRMATION','GH_TOKEN',
  'CLOUDFLARE_ACCOUNT_ID','CLOUDFLARE_API_TOKEN','TELEGRAM_WEBHOOK_SECRET'];
 function contextOK(env){
  const sha=env.EXPECTED_SHA;
  return typeof sha==='string'&&sha.length===40&&/^[0-9a-f]{40}$/.test(sha)&&
  env.GITHUB_ACTIONS==='true'&&env.GITHUB_REPOSITORY===REPO&&env.GITHUB_REF==='refs/heads/main'&&
  env.GITHUB_EVENT_NAME==='workflow_dispatch'&&env.GITHUB_SHA===sha&&env.GITHUB_WORKFLOW_SHA===sha&&
- env.GITHUB_WORKFLOW_REF===WORKFLOW&&env.GITHUB_RUN_ATTEMPT==='1'&&
+ env.GITHUB_WORKFLOW_REF===WORKFLOW&&env.GITHUB_RUN_ATTEMPT==='1'&&env.GITHUB_RUN_NUMBER==='1'&&
  typeof env.GITHUB_RUN_ID==='string'&&/^[1-9][0-9]{0,19}$/.test(env.GITHUB_RUN_ID)&&
  env.TARGET_VERSION===TARGET&&env.CUTOVER_CONFIRMATION===CONFIRMATION;
 }
