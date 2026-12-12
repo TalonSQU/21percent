@@ -1,0 +1,35 @@
+# 0.2.0 — сценарий владельческой приёмки и черновик заметок
+
+Статус WAITING / не является разрешением на публикацию. [#223](https://github.com/TalonSQU/21percent/issues/223), [#211](https://github.com/TalonSQU/21percent/issues/211), [#206](https://github.com/TalonSQU/21percent/issues/206).
+
+## 1. Критический путь MAXIMUS
+
+Текущий exact main 0.1.99: 8bd830888cb0c0a6005f85845652fc3225a459b1. Тег и три push CI подтверждены. Сначала один [MAXIMUS webhook registration](https://github.com/TalonSQU/21percent/actions/workflows/maximus-webhook-registration.yml) на main: expected_sha = этот SHA, target_version = 2362c7f6-3841-4282-8596-e157ed51a508, confirmation = REGISTER_MAXIMUS_WEBHOOK_ONCE. При REVIEW/FAIL не повторять dispatch. Сначала проверить фактическое состояние. Не запускать локальный polling.
+
+После REGISTERED — [MAXIMUS webhook readback](https://github.com/TalonSQU/21percent/actions/workflows/maximus-webhook-readback.yml), main, expected_sha = тот же SHA, без других параметров. После PASS проверить в личном чате бота /start, /help (по одному ответу), переход в ленту, кнопки Mini App в меню и профиле. ПК владельца выключен и иных обработчиков нет. Отдельно проверить мобильный клиент из РФ без VPN; если это невозможно, честно отметить WAITING. После теста повторить readback. Отметить только результат, время, URL workflow, а не содержимое личной переписки.
+
+Текущая встреча: skills-business-2026-12-13, 13.12.2026, 12:30–14:30, Школа 21. Исторический реестр не содержит timezone, поэтому режим date-only; бот не должен утверждать, что встреча проходит сейчас или завершилась по часовому интервалу. Не подставлять часовой пояс без владельческого подтверждения. Сравнить ответ с реестром на момент теста, а не требовать просроченного события. После наступления следующей UTC-даты запись исключается из ближайших планов, но статус held не выставляется автоматически.
+
+## 2. Живые формы событий
+
+E01: [форма анонса](https://github.com/TalonSQU/21percent/issues/new?template=event.yml). Только ближайшая новая реально согласованная встреча, поля date/time/timezone (IANA), venue, краткий текст, подробности и темы. Не повторять уже опубликованную встречу ради теста. E03: [форма итога](https://github.com/TalonSQU/21percent/issues/new?template=event-outcome.yml). Для встречи 13.12.2026 — только после фактического подтверждения проведения или отмены; ID skills-business-2026-12-13, фактическая дата, подтверждённый итог, материалы только уже опубликованные ID или Нет. Не заполнять результат заранее.
+
+После отправки формы владельцем: проверить Actions Club event draft (issues opened/edited на default branch), exact actor/owner, base SHA, artifact club-event-draft-номер и draft.json, source issue, updatedAt, SHA-256 исходного body и DRAFT. Убедиться, что main и публикация не изменились автоматически. Artifact retention 7 days: сохранить только необходимые публичные обезличенные доказательства. Публикация через отдельный согласованный PR. Оба черновика можно принять без публикации нового registry до решения по cloud content rollout. Не заявлять, что это уже обновило бот.
+
+## 3. Обезличенная запись приёмки (владелец)
+
+Заполнить фактические результаты: дата и время (с поясом), registration run ID/status, readback run ID/status, ПК выключен да/нет/не проверено, иной consumer отсутствует да/нет/не проверено, /start и /help по одному ответу да/нет, event/feed соответствие, Mini App menu/profile, РФ без VPN да/нет/не проверено, итоговый readback, E01/E03 issue/run/artifact ID, решение о scope будущих обновлений. Не прикладывать chat_id, update_id, скриншоты личной переписки, токены или персональные данные. Все непроверенные пункты — WAITING.
+
+## 4. Privacy review (проект уведомления, НЕ утверждённая политика)
+
+MAXIMUS — образовательный навигатор клуба. При взаимодействии с Telegram Worker получает обновления, в том числе данные чата, отправителя и текст сообщения; необходимые данные используются для распознавания личной команды и отправки ответа через Telegram. Код не сохраняет тексты, chat ID или профили участников в своей SQLite-таблице. Для предотвращения повторной попытки отправки хранит update ID, время claim и статус; прикладная очистка предусмотрена через 48 часов, включая очистку при следующем claim и alarm. Срок не гарантирует удаление всех резервных копий: Cloudflare SQLite PITR поддерживает восстановление за 30 дней. DO storage encrypted at rest (keys managed by Cloudflare), transport TLS. Observability in reviewed config disabled; это не доказывает отсутствие всех инфраструктурных логов. GitHub Pages сообщает о записи IP посетителей для безопасности. Портал не реализует регистрацию, приём платежей или сбор Telegram initData; формы GitHub публичны и не предназначены для персональных данных.
+
+Перед утверждением отдельной политики владелец подтверждает действительного оператора, приватный контакт для запросов о данных, применимые правовые требования, настройки инфраструктуры и процедуру удаления/ответа. Нельзя обещать выборочное удаление update ID по chat ID, которого нет в хранилище, или удаление всех резервных данных за 48 часов. Не расширять сбор идентификаторов ради удаления без оценки необходимости. Стандартная политика Telegram применяется по умолчанию, но её достаточность для конкретной обработки — ответственность разработчика. Не объявлять юридическое соответствие автоматически. Источники: [Telegram Developer Terms](https://telegram.org/tos/bot-developers), [Standard Bot Privacy Policy](https://telegram.org/privacy-tpa), [Cloudflare Data security](https://developers.cloudflare.com/durable-objects/reference/data-security/), [PITR](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/), [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages).
+
+## 5. Черновик публичных заметок (не файл публикации)
+
+Предварительное название: 0.2.0 — SIGNAL ROOM и MAXIMUS.
+
+Подтверждённая основа: единый интерфейс портала, удобные переходы между лекциями, практикумом, направлениями клуба и лентой; компактная адаптивная главная, две темы; сохранены цифровой рубль с автономной версией, семь инструментов MATRIX и учебный OASIS. Единый реестр мероприятий и подготовка черновиков анонсов/итогов без автоматической публикации. Проверена облачная инфраструктура MAXIMUS и откат до подключения webhook; факт пользовательской доставки добавить только после R02/R03. Факт реальных форм добавить только после E01/E03. Публикация на https://talonsqu.github.io/21percent/. ARENA и ZION в планах, академия развивается, реальные сделки и сбор денег не реализованы, финансовые результаты не обещаются.
+
+До финальной версии разрешить открытые критерии #223. Проверить Settings → General → Releases → Enable release immutability (только будущие релизы); [документация GitHub](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases). Не создавать releases/v0.2.0.md до готовности, не менять текущий VERSION. После приёмки перенести только подтверждённые формулировки в release notes и выполнить exact CI/tag/release/public verification.
