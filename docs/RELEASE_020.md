@@ -11,12 +11,12 @@
 | Принятый SIGNAL ROOM | DONE, #193; desktop/mobile/Telegram, обе темы; регрессия цифрового рубля 0.0.34 и offline отдельно на финальном CI |
 | Cloudflare trial | PASS: activation recovery 49007311037, rollback recovery 49013313134, reactivation 49014104702; original failed runs remain FAILED |
 | Main 0.1.98 | exact commit 7f3f4cdd4de57247e7a851f974fc86f5e3d296f2; quality 49009857846, public 49009857847, runtime 49009857910, tag PASS |
-| 0.1.99 | #220 integrated; candidate exact CI 49014469302/49014469412/49014469293 PASS, 92/92 pixels identical; main 8bd830888cb0c0a6005f85845652fc3225a459b1, tree 2a9b8640209bbf682439bae310a259445ea0c96b, main push CI/tag pending |
-| Actual Telegram registration and independent readback | WAITING; registration workflow 451442027 active on main, exact push CI/tag required |
+| 0.1.99 | #220 integrated; candidate exact CI 49014469302/49014469412/49014469293 PASS, 92/92 pixels identical; main 8bd830888cb0c0a6005f85845652fc3225a459b1, tree 2a9b8640209bbf682439bae310a259445ea0c96b, main push CI 49015388425/49015388427/49015388464 and exact v0.1.99 tag PASS |
+| Actual Telegram registration and independent readback | Registration PASS: 49023376669/attempt1/run_number1/job150790224931, REGISTERED, queue=0 snapshot, 20:39:35 UTC 12.12.2026; independent readback WAITING |
 | Real delivery, owner PC off, Russia without VPN | WAITING; C04 separate |
 | Event forms | WAITING, E01/E03 live form and artifact; no fictitious event |
 | Safe repeatable future Worker content update | REVIEW; initial rollout pins exact source/digest, not a general lifecycle |
-| Documentation | REVIEW; docs/TELEGRAM.md still documents local polling as the candidate path; update after actual acceptance without changing deployed registry |
+| Documentation | Cloud-first runbook prepared; actual registration recorded, user acceptance and privacy review remain WAITING. Embedded registry unchanged. |
 | Release immutability | UNKNOWN for future releases; existing v0.1.0 immutable=false. Owner settings check |
 | Existing release | v0.1.0 id 467551621, published, source-only; preserve history |
 
@@ -49,3 +49,7 @@ Preparation synchronized with main 0.1.99; no VERSION change, no release-note fi
 ## 12.12.2026 — readback после выпуска и владельческая приёмка
 
 Main 0.1.99 8bd830888cb0c0a6005f85845652fc3225a459b1, quality/public/runtime 49015388425/49015388427/49015388464 и exact tag PASS. Previous #224 head e40939793e3e1f2fa287da43cc6e8253357b5058 CI 49016243804/49016243786/49016243890 PASS; verified real rebuilt module REVIEWED_CLOUD_MODULE_MATCH, synthetic tests 4/4. На момент исследования регистрация ещё не обнаружена. Выявлен дефект будущего release: общий gate принимает только lightweight tag, а v0.2.0 — annotated. Добавлен отдельный gate-readback исключительно для canonical protected readback workflow, exact annotated tag object → commit, nonempty annotation, same ref/main after CI; прежний mutation gate не изменяет правило lightweight tag. Четыре новых synthetic tests. Источники: [Git refs](https://docs.github.com/en/rest/git/refs), [Git tags](https://docs.github.com/en/rest/git/tags). План владельческой приёмки, draft release wording и privacy review: [RELEASE_020_ACCEPTANCE.md](RELEASE_020_ACCEPTANCE.md). Не утверждать правовое соответствие, пока владелец не подтвердил применимость политики и канал запросов. Реальный release note всё ещё не создан.
+
+## Фактическое подключение 12.12.2026
+
+[Registration run 49023376669](https://github.com/TalonSQU/21percent/actions/runs/49023376669) on exact main 0.1.99, run_number=1, attempt=1. Gate job 150790068320 PASS: 18+8+19 tests, MAXIMUS_REGISTRATION_ADMISSION_PASS 20:38:09.9937466Z. Registration job 150790224931 PASS; protected step 20:38:20–20:39:35 UTC, result at 20:39:35.0397152Z: `REGISTERED`, `REAL_DELIVERY_NOT_VERIFIED`, `write_attempted:true`, `pending_update_count:0`. Do not dispatch registration again. R02 independent readback and C04 owner delivery remain WAITING. #224 predecessor 02fa6228e4962765a037d15b8c5790632f897e03 exact quality/public/runtime 49020077275/49020077453/49020077289 PASS, visual job 150779340975, 92/92 pixels identical. Final candidate still requires own CI. R05 decision proposed: staged version updates with exact inherited bindings and unchanged DO lifecycle, no runtime remote registry fetch. Detailed design in MAXIMUS_CONTENT_UPDATE.md; future real rollout not claimed, explicit scope decision still needed. No final release note or VERSION change.
