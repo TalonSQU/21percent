@@ -12,11 +12,10 @@ from maximus_stage import SECRET, INITIAL_DIGEST, bindings_by_name, verify_stage
 from maximus_version_safety import INITIAL_VERSION, version_id
 
 
-class ActivationCloudflare(Cloudflare):
+class _ExactDeploymentCloudflare(Cloudflare):
     def __init__(self, account, token, target):
         super().__init__(account, token)
         self.target = version_id(target)
-        require(self.target != INITIAL_VERSION, "EXACT_STAGED_VERSION_REQUIRED")
 
     def create_deployment(self, path, payload):
         expected = {"strategy": "percentage",
@@ -43,6 +42,18 @@ class ActivationCloudflare(Cloudflare):
         deployment = deployment_ack(data, self.target)
         # Discard all other response fields.
         return {"success": True, "result": {"id": deployment, **expected}}
+
+
+class ActivationCloudflare(_ExactDeploymentCloudflare):
+    def __init__(self, account, token, target):
+        super().__init__(account, token, target)
+        require(self.target != INITIAL_VERSION, "EXACT_STAGED_VERSION_REQUIRED")
+
+
+class RollbackCloudflare(_ExactDeploymentCloudflare):
+    """Only the fixed original disabled UUID, never an arbitrary target."""
+    def __init__(self, account, token):
+        super().__init__(account, token, INITIAL_VERSION)
 
 
 def probe_enabled(url, secret, opener=None):

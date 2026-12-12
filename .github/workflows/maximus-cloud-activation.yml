@@ -4,12 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Inspect staged version, activate exact target, or verify active target
+        description: Inspect staged version, activate exact target, verify active target, or rollback before webhook
         type: choice
         options:
           - inspect-staged
           - activate
           - verify-active
+          - rollback-before-webhook
         default: inspect-staged
         required: true
       expected_sha:
@@ -50,6 +51,8 @@ jobs:
           python3 -m unittest discover -s scripts -p test_maximus_activation_transport.py -v
           python3 -m unittest discover -s scripts -p test_maximus_staging_provenance.py -v
           python3 -m unittest discover -s scripts -p test_maximus_activation_entry.py -v
+          python3 -m unittest discover -s scripts -p test_maximus_recovered_provenance.py -v
+          python3 -m unittest discover -s scripts -p test_maximus_rollback.py -v
   activation:
     needs: gate
     if: github.repository == 'TalonSQU/21percent' && github.ref == 'refs/heads/main'
@@ -105,3 +108,13 @@ jobs:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
           TARGET_VERSION: ${{ inputs.target_version }}
         run: python3 scripts/maximus_activation_entry.py verify-active --expected-sha "$EXPECTED_SHA" --target-version "$TARGET_VERSION"
+      - name: Roll back to initial disabled version before webhook
+        if: inputs.operation == 'rollback-before-webhook'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MAXIMUS_BOT_TOKEN: ${{ secrets.MAXIMUS_BOT_TOKEN }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          TARGET_VERSION: ${{ inputs.target_version }}
+        run: python3 scripts/maximus_activation_entry.py rollback-before-webhook --expected-sha "$EXPECTED_SHA" --target-version "$TARGET_VERSION"

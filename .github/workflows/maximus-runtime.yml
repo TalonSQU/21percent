@@ -53,6 +53,10 @@ jobs:
         run: python3 -m unittest discover -s scripts -p test_maximus_stage_recovery.py -v
       - name: Test guarded activation entrypoint without external calls
         run: python3 -m unittest discover -s scripts -p test_maximus_activation_entry.py -v
+      - name: Test recovered staging provenance without external calls
+        run: python3 -m unittest discover -s scripts -p test_maximus_recovered_provenance.py -v
+      - name: Test first-rollout rollback without external calls
+        run: python3 -m unittest discover -s scripts -p test_maximus_rollback.py -v
       - name: Test webhook cutover contract without external calls
         run: node --test scripts/maximus_cutover.test.mjs
       - name: Install exact locked dependencies
