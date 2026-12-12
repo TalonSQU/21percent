@@ -31,31 +31,48 @@ function contextOK(env){
  typeof env.GITHUB_RUN_ID==='string'&&/^[1-9][0-9]{0,19}$/.test(env.GITHUB_RUN_ID)&&
  env.TARGET_VERSION===TARGET&&env.CUTOVER_CONFIRMATION===CONFIRMATION;
 }
-export function createWorkerVerifier(env,{execute=execFileSync}={}){
+const refusalCategories=new Set(['CONTEXT','HISTORY','SOURCE','TRIAL','DEPLOYMENT','WORKER','UNKNOWN']);
+function childFailure(error){
+ // execFileSync captures stderr; accept exactly one fixed line, never raw text.
+ const output=typeof error?.stderr==='string'?error.stderr:'';
+ const prefix='MAXIMUS_REGISTRATION_WORKER_REFUSED ';
+ if(output.length<=96&&output.startsWith(prefix)){
+  const category=output.slice(prefix.length).replace(/\r?\n$/,'');
+  if(refusalCategories.has(category))return category;
+ }
+ return 'UNKNOWN';
+}
+export function createWorkerVerifier(env,{execute=execFileSync,diagnostic=()=>{}}={}){
  if(!contextOK(env))throw Error('TRUSTED_REGISTRATION_WORKFLOW_REQUIRED');
  const childEnv=Object.fromEntries(allowEnv.filter(k=>typeof env[k]==='string').map(k=>[k,env[k]]));
+ let ordinal=0;
  return ()=>{
+  const attempt=++ordinal;
   try{
    const output=execute('python3',[verifierPath],{cwd:root,env:childEnv,shell:false,
     timeout:150000,maxBuffer:32768,encoding:'utf8',stdio:['ignore','pipe','pipe']});
    const evidence=JSON.parse(output);
    if(!validEvidence(evidence))throw Error('BAD_EVIDENCE');
    return {...expectedEvidence};
-  }catch{throw Error('REGISTRATION_WORKER_REFUSED');}
+  }catch(error){
+   // Diagnostics never influence cutover, and never contain raw child output.
+   try{diagnostic({event:'MAXIMUS_REGISTRATION_VERIFIER_REFUSED',verification:attempt,category:childFailure(error)});}catch{}
+   throw Error('REGISTRATION_WORKER_REFUSED');
+  }
  };
 }
-export async function runProtectedCutover(env,{execute=execFileSync,fetcher=fetch}={}){
+export async function runProtectedCutover(env,{execute=execFileSync,fetcher=fetch,diagnostic=()=>{}}={}){
  const blocked=reason=>({status:'BLOCKED',reason,write_attempted:false});
  if(!contextOK(env))return blocked('TRUSTED_REGISTRATION_WORKFLOW_REQUIRED');
  try{
-  const verifyWorker=createWorkerVerifier(env,{execute});
+  const verifyWorker=createWorkerVerifier(env,{execute,diagnostic});
   const transport=createTelegramCutoverTransport(env.MAXIMUS_BOT_TOKEN,env.TELEGRAM_WEBHOOK_SECRET,{fetcher});
   return await registerWebhookOnce({approvedUrl:APPROVED_WEBHOOK,expectedVersion:TARGET,
    expectedDigest:DIGEST,secret:env.TELEGRAM_WEBHOOK_SECRET,verifyWorker,...transport});
  }catch{return blocked('REGISTRATION_ENTRY_REFUSED');}
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
- const result=await runProtectedCutover(process.env);
+ const result=await runProtectedCutover(process.env,{diagnostic:row=>console.log(JSON.stringify(row))});
  console.log(JSON.stringify({event:'MAXIMUS_REGISTRATION_RESULT',...result}));
  process.exitCode=result.status==='REGISTERED'?0:2;
 }

@@ -17,6 +17,36 @@ WORKFLOW = ".github/workflows/maximus-webhook-registration.yml"
 WORKFLOW_NAME = "maximus-webhook-registration.yml"
 CONFIRMATION = "REGISTER_MAXIMUS_WEBHOOK_ONCE"
 
+# Fixed categories only. Never print a free-form exception, upstream body,
+# credential, URL, or user-supplied value, even if it looks like a reason.
+REFUSAL_GROUPS = {
+    "CONTEXT": frozenset({"EXACT_REGISTRATION_INPUT_REQUIRED",
+        "TRUSTED_REGISTRATION_WORKFLOW_REQUIRED", "REGISTRATION_WORKFLOW_NOT_VERIFIED",
+        "REGISTRATION_RUN_NOT_VERIFIED", "INVALID_REGISTRATION_ARGUMENTS"}),
+    "HISTORY": frozenset({"REGISTRATION_HISTORY_REQUIRES_REVIEW"}),
+    "SOURCE": frozenset({"MAIN_MOVED", "TRUSTED_MAIN_REQUIRED", "INVALID_EXPECTED_SHA",
+        "INVALID_VERSION", "EXACT_MICROVERSION_TAG_REQUIRED", "TRIAL_SOURCE_NOT_IN_MAIN"}),
+    "TRIAL": frozenset({"REGISTRATION_TRIAL_REQUIRED", "TRIAL_EVIDENCE_REQUIRED",
+        "PINNED_ACTIVATION_RECOVERY_MISMATCH", "PINNED_ROLLBACK_RECOVERY_MISMATCH",
+        "TRIAL_SEQUENCE_MISMATCH", "TRIAL_STAGING_PROVENANCE_MISMATCH",
+        "TRIAL_RUN_NOT_VERIFIED", "TRIAL_OPERATION_NOT_VERIFIED",
+        "ACTIVATION_RECOVERY_RUN_NOT_VERIFIED", "ROLLBACK_RECOVERY_RUN_NOT_VERIFIED",
+        "ROLLBACK_RECOVERY_STEP_NOT_VERIFIED", "ACTIVATION_RECOVERY_STEP_NOT_VERIFIED",
+        "FAILED_ROLLBACK_TIME_MISMATCH", "FAILED_ACTIVATION_TIME_MISMATCH"}),
+    "DEPLOYMENT": frozenset({"TRIAL_DEPLOYMENT_CHANGED", "ACTIVE_VERSION_CHANGED",
+        "UNEXPECTED_VERSION_INVENTORY", "DEPLOYMENT_READBACK_REQUIRED"}),
+    "WORKER": frozenset({"WORKER_EVIDENCE_MISMATCH", "ENABLED_PROBE_FAILED",
+        "ACTIVE_NAMESPACE_MISMATCH", "ROUTE_READBACK_REQUIRED", "INVALID_WEBHOOK_SECRET"}),
+}
+
+
+def refusal_category(error):
+    if type(error) is Refuse and len(error.args) == 1 and type(error.args[0]) is str:
+        for category, known in REFUSAL_GROUPS.items():
+            if error.args[0] in known:
+                return category
+    return "UNKNOWN"
+
 
 def check_registration_context(env, expected, target, *, request=api):
     require(isinstance(expected, str) and SHA.fullmatch(expected)
@@ -97,6 +127,7 @@ if __name__ == "__main__":
             # Only fixed Worker evidence fields; consumed by the Node parent.
             result = registration_worker(os.environ)
             print(json.dumps(result, sort_keys=True), flush=True)
-    except Exception:
-        print("MAXIMUS_REGISTRATION_WORKER_REFUSED", flush=True)
+    except Exception as exc:
+        print("MAXIMUS_REGISTRATION_WORKER_REFUSED " + refusal_category(exc),
+              file=sys.stderr, flush=True)
         raise SystemExit(1) from None

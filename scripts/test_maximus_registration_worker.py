@@ -1,6 +1,6 @@
 import unittest
 from maximus_deploy import Refuse
-from maximus_registration_worker import WORKFLOW, WORKFLOW_NAME, CONFIRMATION, check_registration_context, registration_admission
+from maximus_registration_worker import WORKFLOW, WORKFLOW_NAME, CONFIRMATION, check_registration_context, registration_admission, refusal_category
 from maximus_recovered_provenance import RECOVERY_RECORD
 from maximus_stage import INITIAL_DIGEST
 from repository_maintenance import REPO
@@ -95,6 +95,19 @@ class RegistrationAdmission(unittest.TestCase):
             registration_admission(ENV | {"EXPECTED_SHA": SHA, "TARGET_VERSION": TARGET},
                                    request=request, command=lambda *a: SHA,
                                    context=lambda *a, **k: None, provenance=missing)
+
+    def test_refusal_categories_are_fixed_and_never_echo_exception_content(self):
+        for reason, category in (("MAIN_MOVED", "SOURCE"),
+                                 ("REGISTRATION_HISTORY_REQUIRES_REVIEW", "HISTORY"),
+                                 ("PINNED_ROLLBACK_RECOVERY_MISMATCH", "TRIAL"),
+                                 ("TRIAL_DEPLOYMENT_CHANGED", "DEPLOYMENT"),
+                                 ("ENABLED_PROBE_FAILED", "WORKER"),
+                                 ("TRUSTED_REGISTRATION_WORKFLOW_REQUIRED", "CONTEXT")):
+            self.assertEqual(refusal_category(Refuse(reason)), category)
+            self.assertEqual(refusal_category(RuntimeError(reason)), "UNKNOWN")
+            self.assertEqual(refusal_category(Refuse(reason + " synthetic-secret")), "UNKNOWN")
+        self.assertEqual(refusal_category(Refuse("synthetic-secret")), "UNKNOWN")
+        self.assertEqual(refusal_category(Refuse({"reason": "MAIN_MOVED"})), "UNKNOWN")
 
 
 if __name__ == "__main__":

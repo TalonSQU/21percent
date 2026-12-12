@@ -81,3 +81,31 @@ test('Second Worker refusal prevents write; post-write refusal remains REVIEW',a
   assert.equal(m.calls.filter(x=>x==='setWebhook').length,failAt===2?0:1);
  }
 });
+
+test('Verifier diagnostics use only fixed categories and never echo stderr',async()=>{
+ for(const [stderr,category] of [
+  ['MAXIMUS_REGISTRATION_WORKER_REFUSED TRIAL\n','TRIAL'],
+  ['MAXIMUS_REGISTRATION_WORKER_REFUSED DEPLOYMENT\r\n','DEPLOYMENT'],
+  ['MAXIMUS_REGISTRATION_WORKER_REFUSED SOURCE '+secret+'\n','UNKNOWN'],
+  [token+'\nMAXIMUS_REGISTRATION_WORKER_REFUSED TRIAL\n','UNKNOWN'],
+  ['MAXIMUS_REGISTRATION_WORKER_REFUSED OTHER\n','UNKNOWN']]){
+  const m=mock(),diagnostics=[];
+  const r=await runProtectedCutover(env,{execute:()=>{
+   throw Object.assign(Error(secret),{stderr});
+  },fetcher:m.fetcher,diagnostic:row=>diagnostics.push(row)});
+  assert.equal(r.status,'BLOCKED');assert.equal(r.write_attempted,false);
+  assert.deepEqual(m.calls,[]);
+  assert.deepEqual(diagnostics,[{event:'MAXIMUS_REGISTRATION_VERIFIER_REFUSED',verification:1,category}]);
+  assert.ok(!JSON.stringify(diagnostics).includes(secret));
+ }
+});
+test('Post-write verifier refusal emits a safe diagnostic and never retries',async()=>{
+ const m=mock(),diagnostics=[];let checks=0;
+ const r=await runProtectedCutover(env,{execute:()=>{
+  if(++checks===3)throw Object.assign(Error(secret),{stderr:'MAXIMUS_REGISTRATION_WORKER_REFUSED DEPLOYMENT\n'});
+  return JSON.stringify(evidence);
+ },fetcher:m.fetcher,diagnostic:row=>diagnostics.push(row)});
+ assert.equal(r.status,'REVIEW');assert.equal(r.write_attempted,true);
+ assert.equal(m.calls.filter(x=>x==='setWebhook').length,1);
+ assert.deepEqual(diagnostics,[{event:'MAXIMUS_REGISTRATION_VERIFIER_REFUSED',verification:3,category:'DEPLOYMENT'}]);
+});
