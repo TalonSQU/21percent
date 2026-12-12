@@ -18,6 +18,7 @@ from repository_maintenance import REPO
 TARGET = RECOVERY_RECORD["target_id"]
 MAIN = "a" * 40
 IDS = [f"{i}2345678-1234-1234-1234-123456789abc" for i in (3, 4, 5)]
+WINDOW = ("2026-12-12T18:35:00+00:00", "2026-12-12T18:35:30+00:00")
 
 
 class Trial(unittest.TestCase):
@@ -85,6 +86,7 @@ class Trial(unittest.TestCase):
         arguments = {
             "pinned_recovery": record.get("recovery") if isinstance(record, dict) else None,
             "pinned_rollback": record.get("rollback_recovery") if isinstance(record, dict) else None,
+            "pinned_reactivation": record.get("reactivation") if isinstance(record, dict) else None,
             "origin": lambda *a, **k: (stamp("2026-12-12T17:25:45Z"), stamp("2026-12-12T17:26:05Z")),
             "rollback_origin": lambda *a, **k: (stamp("2026-12-12T18:08:46Z"), stamp("2026-12-12T18:09:16Z")),
         } | options
@@ -94,20 +96,22 @@ class Trial(unittest.TestCase):
         self.assertEqual(ci.call_count, 6)
         return result
 
-    def test_production_missing_pins_fail_closed(self):
+    def test_missing_or_substituted_pins_fail_closed(self):
         record, _, _, request, command = self.fixtures()
         with self.assertRaisesRegex(Refuse, "PINNED_ACTIVATION_RECOVERY_MISMATCH"):
             verify_cutover_provenance(TARGET, MAIN, record=record, request=request, command=command)
         with self.assertRaisesRegex(Refuse, "PINNED_ROLLBACK_RECOVERY_MISMATCH"):
             self.execute(record, request, command, pinned_rollback=None)
-        with self.assertRaises(Refuse):
-            verify_cutover_provenance(TARGET, MAIN, request=request, command=command)
+        with self.assertRaisesRegex(Refuse, "PINNED_REACTIVATION_MISMATCH"):
+            self.execute(record, request, command, pinned_reactivation=None)
+        with self.assertRaisesRegex(Refuse, "TRIAL_EVIDENCE_REQUIRED"):
+            verify_cutover_provenance(TARGET, MAIN, record=None, request=request, command=command)
 
     def test_exact_mixed_trial_and_final_deployment(self):
         record, _, _, request, command = self.fixtures()
         self.assertEqual(self.execute(record, request, command), {
             "target": TARGET, "module_sha256": INITIAL_DIGEST,
-            "deployment_id": IDS[2], "trial_verified": True})
+            "deployment_id": IDS[2], "trial_verified": True, "deployment_window": WINDOW})
 
     def test_incomplete_or_wrong_source_refused(self):
         record, _, _, request, command = self.fixtures()
@@ -116,6 +120,13 @@ class Trial(unittest.TestCase):
                     record | {"source_sha": TRIAL_SHA}):
             with self.assertRaises(Refuse):
                 self.execute(bad, request, command)
+
+    def test_reactivation_record_cannot_be_substituted(self):
+        record, _, _, request, command = self.fixtures()
+        pinned = dict(record["reactivation"])
+        record["reactivation"]["deployment_id"] = IDS[1]
+        with self.assertRaisesRegex(Refuse, "PINNED_REACTIVATION_MISMATCH"):
+            self.execute(record, request, command, pinned_reactivation=pinned)
 
     def test_wrong_workflow_or_failed_reactivation_refused(self):
         for changes in ({"event": "pull_request"}, {"head_sha": TRIAL_SHA}, {"workflow_id": 1},
@@ -210,7 +221,7 @@ class Trial(unittest.TestCase):
         def read(path):
             calls.append(path)
             return {"result": {"deployments": [current]} if path.endswith("?per_page=1") else current}
-        self.assertTrue(verify_trial_deployment(read, TARGET, IDS[2]))
+        self.assertTrue(verify_trial_deployment(read, TARGET, IDS[2], window=WINDOW))
         self.assertEqual(calls, [DEPLOYMENTS+"?per_page=1", DEPLOYMENTS+"/"+IDS[2], DEPLOYMENTS+"?per_page=1"])
 
     def test_any_inconsistent_deployment_observation_refuses(self):
@@ -219,7 +230,8 @@ class Trial(unittest.TestCase):
                    "versions": [{"version_id": TARGET, "percentage": 100}]}
         faults = (
             {"id": IDS[1]}, {"source": "other"}, {"strategy": "other"},
-            {"created_on": "invalid"}, {"versions": [{"version_id": INITIAL_VERSION, "percentage": 100}]},
+            {"created_on": "invalid"}, {"created_on": "2026-12-12T18:34:59Z"},
+            {"created_on": "2026-12-12T18:35:31Z"}, {"versions": [{"version_id": INITIAL_VERSION, "percentage": 100}]},
             {"versions": [{"version_id": TARGET, "percentage": 90}]},
             {"versions": [{"version_id": TARGET, "percentage": "100"}]},
         )
@@ -231,7 +243,7 @@ class Trial(unittest.TestCase):
                     calls.append(path)
                     return {"result": {"deployments": [row]} if path.endswith("?per_page=1") else row}
                 with self.assertRaisesRegex(Refuse, "TRIAL_DEPLOYMENT_CHANGED"):
-                    verify_trial_deployment(read, TARGET, IDS[2])
+                    verify_trial_deployment(read, TARGET, IDS[2], window=WINDOW)
         for index in range(3):
             calls = []
             def read(path):
@@ -239,7 +251,7 @@ class Trial(unittest.TestCase):
                 calls.append(path)
                 return {"result": {"deployments": [row]} if path.endswith("?per_page=1") else row}
             with self.assertRaisesRegex(Refuse, "TRIAL_DEPLOYMENT_CHANGED"):
-                verify_trial_deployment(read, TARGET, IDS[2])
+                verify_trial_deployment(read, TARGET, IDS[2], window=WINDOW)
 
 
     def bridge(self, *, deployment_ids=None, mains=None, proof=None, evidence=None):
@@ -256,7 +268,7 @@ class Trial(unittest.TestCase):
             calls.append("trial")
             return proof if proof is not None else {
                 "target": TARGET, "module_sha256": INITIAL_DIGEST,
-                "deployment_id": IDS[2], "trial_verified": True}
+                "deployment_id": IDS[2], "trial_verified": True, "deployment_window": WINDOW}
         def request(path):
             self.assertEqual(path, "branches/main")
             calls.append("main")

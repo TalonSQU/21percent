@@ -55,7 +55,21 @@ ROLLBACK_RECOVERY_RECORD = {
     "enabled": False, "webhook_registered": False,
     "write_acknowledgement_verified": False, "disabled_probes_verified": True,
 }
-TRIAL_RECORD = None  # Await exact successful reactivation.
+# Reviewed protected activation result 2026-12-12T19:07:52.8279469Z.
+# Canonical POST-ID confirmation succeeded; original failed runs stay FAILED.
+REACTIVATION_RECORD = {
+    "run_id": 49014104702, "attempt": 1, "job_id": 150760116193,
+    "deployment_id": "caa18ae1-18ae-4336-b46a-79b1aba2297d",
+    "version_id": RECOVERY_RECORD["target_id"],
+}
+TRIAL_RECORD = {
+    "source_sha": REACTIVATION_SOURCE_SHA,
+    "target_id": RECOVERY_RECORD["target_id"],
+    "digest": INITIAL_DIGEST,
+    "recovery": FIRST_ACTIVATION_RECOVERY,
+    "rollback_recovery": ROLLBACK_RECOVERY_RECORD,
+    "reactivation": REACTIVATION_RECORD,
+}
 
 OPERATIONS = ("activate",)
 STEP_NAMES = {
@@ -225,6 +239,7 @@ def verify_cutover_provenance(target, main, *, record=TRIAL_RECORD, request=api,
                               provenance=verify_activation_provenance, origin=verify_failed_activation,
                               pinned_recovery=FIRST_ACTIVATION_RECOVERY,
                               pinned_rollback=ROLLBACK_RECOVERY_RECORD,
+                              pinned_reactivation=REACTIVATION_RECORD,
                               rollback_origin=verify_failed_rollback):
     target = version_id(target)
     require(target == RECOVERY_RECORD["target_id"] and isinstance(main, str)
@@ -238,6 +253,8 @@ def verify_cutover_provenance(target, main, *, record=TRIAL_RECORD, request=api,
             "PINNED_ACTIVATION_RECOVERY_MISMATCH")
     require(isinstance(pinned_rollback, dict) and record["rollback_recovery"] == pinned_rollback,
             "PINNED_ROLLBACK_RECOVERY_MISMATCH")
+    require(isinstance(pinned_reactivation, dict) and record["reactivation"] == pinned_reactivation,
+            "PINNED_REACTIVATION_MISMATCH")
     require(command("rev-parse", "HEAD") == main
             and request("branches/main").get("commit", {}).get("sha") == main, "MAIN_MOVED")
     history = command("rev-list", "--first-parent", main).splitlines()
@@ -267,19 +284,23 @@ def verify_cutover_provenance(target, main, *, record=TRIAL_RECORD, request=api,
             and disabled[1] <= active[0], "TRIAL_SEQUENCE_MISMATCH")
     require(request("branches/main").get("commit", {}).get("sha") == main, "MAIN_MOVED")
     return {"target": target, "module_sha256": INITIAL_DIGEST,
-            "deployment_id": active[2], "trial_verified": True}
+            "deployment_id": active[2], "trial_verified": True,
+            "deployment_window": (active[0].isoformat(), active[1].isoformat())}
 
 
-def verify_trial_deployment(read, target, deployment_id):
+def verify_trial_deployment(read, target, deployment_id, *, window):
     """Tie canonical list/detail/list evidence to the reviewed reactivation."""
     target, deployment_id = version_id(target), version_id(deployment_id)
     def check(row):
         actual, created = identity(row)
-        require(actual == deployment_id and row.get("source") == "api"
+        require(started <= created <= completed and actual == deployment_id and row.get("source") == "api"
                 and row.get("strategy") == "percentage", "TRIAL_DEPLOYMENT_CHANGED")
         exact_traffic(row, target)
         return actual, created
     try:
+        require(isinstance(window, (tuple, list)) and len(window) == 2, "TRIAL_DEPLOYMENT_CHANGED")
+        started, completed = (stamp(value) for value in window)
+        require(started <= completed, "TRIAL_DEPLOYMENT_CHANGED")
         first = check(latest_row(read))
         detail = check(read(DEPLOYMENTS + "/" + deployment_id).get("result"))
         last = check(latest_row(read))
@@ -315,7 +336,7 @@ def verify_registration_worker(read, target, main, secret, *, request=api,
         require(request("branches/main").get("commit", {}).get("sha") == main,
                 "MAIN_MOVED")
         inventory(read, target)
-        verify_trial_deployment(read, target, deployment_id)
+        verify_trial_deployment(read, target, deployment_id, window=trial.get("deployment_window"))
     boundary()
     evidence = verify(read, target, secret, digest=INITIAL_DIGEST)
     expected = {"version": target, "module_sha256": INITIAL_DIGEST,
