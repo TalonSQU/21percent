@@ -25,6 +25,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Setup pinned Node
         uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
         with:
@@ -35,6 +36,10 @@ jobs:
           test "$(node --version)" = v22.23.5
           test "$(npm --version)" = 10.9.9
           echo 'b90734079d068d2ca6fdb636bef9e7acdf294f07592832a552a25bac98847983  package-lock.json' | sha256sum --check
+      - name: Test offline content scope
+        run: |
+          python3 -m unittest discover -s scripts -p test_maximus_content_scope.py -v
+          if test "$(cat VERSION)" = 0.2.2; then python3 scripts/maximus_content_scope.py --target "$(git rev-parse HEAD)"; fi
       - name: Test initial deployment guards
         run: python3 -m unittest discover -s scripts -p test_maximus_deploy.py -v
       - name: Test read-only version compatibility guards

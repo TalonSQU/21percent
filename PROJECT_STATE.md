@@ -2,7 +2,11 @@
 
 Актуализация: 13.12.2026. Источник фактов — GitHub refs, CI и решения владельца; этот файл только рабочий указатель.
 
-## Текущая цель — закрытие RELEASE-020 и восстановление maintenance
+## Текущая цель — MAXIMUS U01 / #211
+
+RELEASE-020 #223 закрыта: 0.2.1 exact main 4fe2448d92c593396c4aba215dc2d9c5a7883def, quality 49155587229/runtime 49155587118/public 49155587153/maintenance 49156524507 PASS, 55 тестов, оба historical release readback PASS, exact v0.2.1 tag; latest immutable v0.2.0 сохранён. Кандидат 0.2.2 добавляет только offline source scope screen (U01 первая часть); semantic event provenance, exact bundle/digest, trusted main authorization и production preflight отдельно. E01/E03 #206 WAITING, фактический итог встречи не утверждён. Не изменять cloud/webhook. GitHub-only.
+
+## История закрытия RELEASE-020 и восстановления maintenance
 
 0.2.0 опубликован 13.12.2026 07:23:20 UTC, release ID 480181940, latest/immutable=true, draft/prerelease=false; exact main f7ae11f0a916d169c7cacb85ae5fd2d8d8dcdfe7, annotated tag object f13420b38d2967f4a14badd50f30bc1276aa0917. Main CI 49029381920/49029381951/49029381928 PASS, визуальная сверка 92/92, stage 49076628974, activation 49078588904, acceptance 49080462297 PASS. Владелец: 8/8, ПК выключен, иной consumer отсутствует, scope/privacy approved, РФ без VPN PASS по отдельному свидетельству; в workflow сеть NOT_VERIFIED. Maintenance 49081493887 FAIL после успешного создания релиза: общий отказ проверки записи. Обе исторические записи (0.1.0 и 0.2.0) подтверждены по API и заметкам точных тегов; отличается только конечный LF. Старый git() уже применял strip(), поэтому это отличие не доказывает первопричину. Первоначальный POST response и непосредственный GET не сохранены; конкретное поле отказа неизвестно. Кандидат 0.2.1 сохраняет точные байты заметок, отделяет подтверждение identity POST от независимой проверки финального состояния и ID, добавляет диагностику полей и read-only сверку исторических релизов; CI, интеграция, main/maintenance/tag 0.2.1 ещё требуют подтверждения. Не перепубликовывать 0.2.0 и не менять production.
 
