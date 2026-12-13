@@ -2,7 +2,7 @@
 
 Поручение владельца 12.12.2026. [RELEASE-020 #223](https://github.com/TalonSQU/21percent/issues/223), [EVENTS-01 #206](https://github.com/TalonSQU/21percent/issues/206), [MAXIMUS-CLOUD-01 #211](https://github.com/TalonSQU/21percent/issues/211).
 
-Статус: **IN_PROGRESS / publication BLOCKED**. Это контрольный документ, не release notes и не разрешение на повышение VERSION в main. Файл releases/v0.2.0.md отсутствует до фактической приёмки. Не публиковать тег или релиз вручную.
+Статус на 13.12.2026: **PUBLISHED / maintenance REVIEW**. Релиз 480181940 опубликован; точный аннотированный тег и immutable/latest подтверждены. Исторический план подготовки ниже не является текущим запретом публикации. Это контрольный документ, не release notes и не разрешение на повышение VERSION в main. Файл releases/v0.2.0.md отсутствует до фактической приёмки. Не публиковать тег или релиз вручную.
 
 ## Доказательства на дату подготовки
 
@@ -73,3 +73,10 @@ Final acceptance workflow prepared: `Release 0.2.0 acceptance`, read-only exact 
 ## Текущий статус release note и maintenance
 
 Все три protected entrypoints подготовлены в draft PR #224; версия 0.2.0 только на ветке. Подготовлен текст `releases/v0.2.0.md` заранее **в draft branch**, потому что после squash prepublication main должен оставаться неизменным до stage/activate/acceptance и annotated tag. Это осознанное изменение прежнего плана: наличие файла теперь не даёт разрешения на выпуск; direct create/tag/publish требуют independent exact owner acceptance even with green CI. Maintenance при отсутствии approval выводит WAIT (не создаёт tag/release), а реальные конфликты refs остаются errors. Исторический v0.1.0 не меняется. Не merge до exact CI and reviewed tree; пользователь ещё не принял scope, privacy и реальные исправления. После main merge сайт отображает prepublication 0.2.0; production bot остаётся старым до controlled stage/activation. Фактический release не заявлен.
+
+## Фактический выпуск 13.12.2026
+
+- Exact main f7ae11f0a916d169c7cacb85ae5fd2d8d8dcdfe7; main CI 49029381920/49029381951/49029381928 PASS. Stage 49076628974, activation 49078588904, acceptance 49080462297 PASS; 103 публичных ресурса, 14 тестов, Telegram independent readback verified. Владелец подтвердил 8/8, отсутствие иных обработчиков, scope/privacy, РФ без VPN отдельно; workflow network_attestation=RF_NO_VPN_NOT_VERIFIED, не подменять автоматическим доказательством.
+- GitHub Release ID 480181940, published 07:23:20 UTC, latest=true, immutable=true, draft=false, prerelease=false, assets=[]; annotated tag f13420b38d2967f4a14badd50f30bc1276aa0917 → exact main. Аннотация не подписана; независимая криптографическая проверка release attestation не выполнена.
+- Maintenance 49081493887/job 150977313117 FAIL после успешного создания релиза. Независимый API readback: 2032 символа body против 2033 в notes; отсутствует ровно один конечный LF, иных различий нет. 0.1.0: 882 против 883 в заметках точного v0.1.0, то же наблюдение. Уточнение по исходному коду exact f7ae11f: git() возвращал `.strip()`, значит различие файла и записи не доказывает причину отказа. Первоначальная POST запись и немедленный GET не сохранены; невозможно определить конкретное поле. Старый код мог остановиться на проверке первоначального POST до независимого GET. Не перепубликовывать, не изменять release/tag. Кандидат 0.2.1 читает точные байты Markdown, допускает только один конечный LF, проверяет identity POST отдельно от окончательного GET (тот же ID, все прежние поля, точный тег), диагностирует конкретные поля и проверяет исторические релизы по заметкам их тегов; exact CI и maintenance pending. До кандидата обнаружены одна ветка main и ноль открытых PR.
+- E01/E03, универсальный rollout и live rollback после webhook остаются открытыми в согласованных границах. #223 не закрывать до восстановления maintenance и финального контроля. #211/#206 продолжаются.
