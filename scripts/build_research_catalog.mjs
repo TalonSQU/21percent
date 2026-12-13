@@ -62,7 +62,7 @@ function eventWhen(e){return dateMarkup(e.date)+' · '+escapeHTML(e.time)+(e.tim
 function feedDate(date){
  const [year,month,day]=date.split('-');
  const months=["янв","фев","мар","апр","май","июн","июл","авг","сен","окт","ноя","дек"];
- return '<time class="research-glyph feed-date" datetime="'+escapeHTML(date)+'" aria-label="Дата публикации: '+escapeHTML(dateText(date))+'"><span class="feed-day">'+day+'</span><span class="feed-month">'+months[Number(month)-1]+'</span><span class="feed-year">'+year+'</span></time>';
+ return '<time class="research-glyph feed-date" datetime="'+escapeHTML(date)+'" aria-label="Дата публикации: '+escapeHTML(dateText(date))+'"><span class="feed-date-main"><span class="feed-day">'+day+'</span> <span class="feed-month">'+months[Number(month)-1]+'</span></span><span class="feed-year">'+year+'</span></time>';
 }
 function renderFeedCard(entry){
  const {kind,id,published,item}=entry;
