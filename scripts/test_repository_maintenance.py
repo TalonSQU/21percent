@@ -505,6 +505,47 @@ class MaintenanceTests(unittest.TestCase):
             push.assert_not_called()
             git.assert_not_called()
 
+    def test_release_notes_preserve_exact_markdown_bytes(self):
+        notes = "# 0.2.0\n\nРезультат  \nОграничения  \n"
+        with patch.object(m.subprocess, "check_output", return_value=notes.encode("utf-8")) as git:
+            self.assertEqual(m.release_notes("0.2.0", self.sha), notes)
+        git.assert_called_once_with(["git", "show", self.sha + ":releases/v0.2.0.md"], timeout=90)
+
+    def test_release_post_acknowledgement_is_not_final_readback(self):
+        notes = "# 0.2.0\n\nРезультат\nОграничения\n"
+        record = {"tag_name": "v0.2.0", "name": "v0.2.0", "body": notes[:-1],
+                  "draft": False, "prerelease": False, "published_at": "time", "id": 5}
+        refs = {"refs/tags/v0.2.0": self.merge, "refs/tags/v0.2.0^{}": self.sha}
+        # Simulated transient POST response. The production response was not captured.
+        ack = dict(record, draft=True, published_at=None)
+        cases = (
+            (ack, record, None),
+            (ack, dict(record, id=6), "Release ID changed"),
+            (ack, dict(record, body="different"), "body"),
+            (ack, dict(record, draft=True, published_at=None), "draft"),
+            (dict(ack, tag_name="v0.2.1"), record, "Unexpected release create identity"),
+        )
+        for acknowledgement, final_record, error in cases:
+            with self.subTest(error=error), patch.dict(m.os.environ, {"GH_TOKEN": "fixture"}), \
+                    patch.object(m, "require_release_ci"), \
+                    patch.object(m, "git", return_value=self.sha+"\trefs/heads/main"), \
+                    patch.object(m, "current_tags", return_value=refs), \
+                    patch.object(m, "verify_release_tag", return_value=self.merge), \
+                    patch.object(m, "release_notes", return_value=notes), \
+                    patch.object(m, "find_release", side_effect=[None, final_record]), \
+                    patch.object(m, "urlopen") as post:
+                reply = MagicMock(status=201)
+                reply.read.return_value = json.dumps(acknowledgement)
+                post.return_value.__enter__.return_value = reply
+                if error is None:
+                    self.assertEqual(m.publish_release("0.2.0", self.sha, self.sha,
+                                                       {"0.2.0": self.sha}, []), (self.merge, 5))
+                else:
+                    with self.assertRaisesRegex(RuntimeError, error):
+                        m.publish_release("0.2.0", self.sha, self.sha, {"0.2.0": self.sha}, [])
+                post.assert_called_once()
+                self.assertEqual(json.loads(post.call_args.args[0].data)["body"], notes[:-1])
+
     def test_release_body_readback_preserves_content(self):
         notes = "# 0.2.0\n\nТекст\n"
         record = {"tag_name": "v0.2.0", "name": "v0.2.0", "draft": False,

@@ -390,7 +390,10 @@ def release_notes(version, commit):
     if not is_release_version(version) or not SHA.fullmatch(commit):
         raise ValueError("Invalid release target")
     # Only an explicit, reviewed release note in the exact commit permits publication.
-    notes = git("show", commit + ":releases/v" + version + ".md")
+    # Unlike the general git() helper, preserve the exact Markdown bytes.
+    notes = subprocess.check_output(
+        ["git", "show", commit + ":releases/v" + version + ".md"], timeout=90
+    ).decode("utf-8")
     if not notes.startswith("# " + version + "\n") or len(notes.splitlines()) < 4:
         raise RuntimeError("Missing or incomplete release notes")
     return notes
@@ -423,7 +426,7 @@ def find_release(version):
 
 
 def release_body_matches(body, notes):
-    """GitHub readback may omit exactly one terminal LF from submitted notes.
+    """Compare exact notes or their canonical POST body without one terminal LF.
 
     Keep every other character significant; never strip arbitrary whitespace.
     """
@@ -432,12 +435,20 @@ def release_body_matches(body, notes):
 
 
 def verify_release_record(record, version, notes):
-    if (not record or record.get("tag_name") != "v" + version
-            or record.get("name") != "v" + version
-            or record.get("draft") is not False or record.get("prerelease") is not False
-            or not release_body_matches(record.get("body"), notes) or not record.get("published_at")
-            or not isinstance(record.get("id"), int)):
-        raise RuntimeError("Existing release differs; never overwrite")
+    if not isinstance(record, dict):
+        raise RuntimeError("Existing release differs; never overwrite: missing record")
+    checks = {
+        "tag_name": record.get("tag_name") == "v" + version,
+        "name": record.get("name") == "v" + version,
+        "draft": record.get("draft") is False,
+        "prerelease": record.get("prerelease") is False,
+        "body": release_body_matches(record.get("body"), notes),
+        "published_at": bool(record.get("published_at")),
+        "id": type(record.get("id")) is int and record["id"] > 0,
+    }
+    mismatches = [field for field, ok in checks.items() if not ok]
+    if mismatches:
+        raise RuntimeError("Existing release differs; never overwrite: " + ", ".join(mismatches))
     return record["id"]
 
 
@@ -463,7 +474,7 @@ def publish_release(version, commit, tip, plan, opened):
         raise RuntimeError("New release requires no open PRs")
     request = Request(f"https://api.github.com/repos/{REPO}/releases",
                       data=json.dumps({"tag_name": "v" + version, "target_commitish": commit,
-                                       "name": "v" + version, "body": notes,
+                                       "name": "v" + version, "body": notes.removesuffix("\n"),
                                        "draft": False, "prerelease": False,
                                        "generate_release_notes": False}).encode("utf-8"),
                       headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"],
@@ -472,20 +483,30 @@ def publish_release(version, commit, tip, plan, opened):
                                "X-GitHub-Api-Version": "2022-11-28",
                                "User-Agent": "21percent-maintenance"},
                       method="POST")
+    created_id = None
     try:
         with urlopen(request, timeout=20) as response:
             if response.status != 201:
                 raise RuntimeError("Unexpected release create status")
             result = json.load(response)
-        verify_release_record(result, version, notes)
-    except (HTTPError, URLError, TimeoutError) as exc:
+    except (HTTPError, URLError, TimeoutError, json.JSONDecodeError, UnicodeDecodeError) as exc:
         if isinstance(exc, HTTPError):
             exc.close()
         # No retry of a write; verify actual server state if the response was lost.
-        if find_release(version) is None:
+        record = find_release(version)
+        if record is None:
             raise
-    record = find_release(version)
+    else:
+        # A create acknowledgement identifies the record, not its final state.
+        # Never accept a different tag or a different record ID from readback.
+        if (not isinstance(result, dict) or result.get("tag_name") != "v" + version
+                or type(result.get("id")) is not int or result["id"] <= 0):
+            raise RuntimeError("Unexpected release create identity")
+        created_id = result["id"]
+        record = find_release(version)
     release_id = verify_release_record(record, version, notes)
+    if created_id is not None and release_id != created_id:
+        raise RuntimeError("Release ID changed after creation")
     if verify_release_tag(version, commit) != tag_sha:
         raise RuntimeError("Release tag changed")
     return tag_sha, release_id
@@ -596,12 +617,17 @@ def main():
             if is_release_version(version):
                 try:
                     verify_release_tag(version, sha)
-                    if sha != tip:
-                        release_id = verify_historical_release(version, sha)
-                        lines.append(f"RELEASE_READBACK v{version} commit {sha} id {release_id}")
                 except (RuntimeError, HTTPError, URLError, TimeoutError, ValueError) as exc:
                     errors.append(f"FAILED annotated tag v{version}: {exc}")
                     continue
+                if sha != tip:
+                    try:
+                        release_id = verify_historical_release(version, sha)
+                        lines.append(f"RELEASE_READBACK v{version} commit {sha} id {release_id}")
+                    except (subprocess.SubprocessError, RuntimeError, HTTPError, URLError,
+                            TimeoutError, ValueError) as exc:
+                        errors.append(f"FAILED release readback v{version}: {exc}")
+                        continue
             lines.append(f"OK tag v{version}")
         elif status == "conflict":
             errors.append(f"CONFLICT tag v{version}; existing ref untouched")
