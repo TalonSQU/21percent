@@ -122,6 +122,8 @@ def check_home_contract(html):
           and ('lecture:ruble', 'lecture', '2026-11-28') in records
           and ('event:skills-business-2026-12-13', 'event', '2026-12-07') in records,
           "Public chronological feed differs")
+    dates = re.findall(r'data-published="(\d{4}-\d{2}-\d{2})"[^>]*><time class="research-glyph feed-date" datetime="([^"]+)"', feed.group(1))
+    check(len(dates) == len(records) and all(a == b for a,b in dates), "Public feed publication date tiles differ")
     archive = re.search(r'<!-- club-event-archive:start -->(.*?)<!-- club-event-archive:end -->', html, re.S)
     check(archive is not None and 'id="event-archive"' in html
           and 'id="feed-archive-link" class="button secondary" href="#event-archive"' in html,

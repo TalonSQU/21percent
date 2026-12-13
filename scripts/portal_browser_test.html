@@ -54,6 +54,17 @@ async function run(){
  const upcomingEntries=clubEvents.map(e=>({id:'event:'+e.id,date:e.date,status:e.status,published:e.published,...(resolveEventSchedule(e)||{start:null,end:null})}));
  const nextExpected=selectUpcomingEvent(upcomingEntries,w.Date.now());
  await go('feed');
+ const savedFeedWidth=frame.width;
+ for(const feedWidth of [320,390,768,1440]){
+  frame.width=String(feedWidth);await tick();await tick();
+  for(const entry of d.querySelectorAll('#research-feed [data-feed-id]')){
+   const tile=entry.querySelector('.feed-date'),line=tile.querySelector('.feed-date-main'),day=line.querySelector('.feed-day'),month=line.querySelector('.feed-month'),year=tile.querySelector('.feed-year');
+   const a=day.getBoundingClientRect(),b=month.getBoundingClientRect(),c=year.getBoundingClientRect(),t=tile.getBoundingClientRect();
+   check(t.width>0&&a.width>0&&b.width>0&&a.right<=b.left+1&&a.bottom>b.top&&b.bottom>a.top&&c.top>=Math.max(a.bottom,b.bottom)-1&&a.left>=t.left&&b.right<=t.right&&entry.scrollWidth<=entry.clientWidth+2,'feed calendar one-line day/month '+feedWidth);
+  }
+ }
+ frame.width=savedFeedWidth;await tick();
+
  const nextBox=$('feed-next'),nextLink=$('feed-next-link');
  check(nextExpected?(!nextBox.hidden&&nextLink.hash==='#'+nextExpected.id.slice(6)&&nextBox.dataset.mode===nextExpected.mode&&nextLink.getBoundingClientRect().height>=44):nextBox.hidden,'live nearest scheduled event derived without changing chronological feed');
  // Freeze only the iframe's clock for reproducible before/after checks;
@@ -320,6 +331,7 @@ async function run(){
   check([...doc.querySelectorAll('#research-catalog .research-entry a')].map(a=>a.getAttribute('href')).join(',')===recentResearch(researchPublications.length).map(x=>x.page).join(','),'research catalog order');
   const actualFeed=[...doc.querySelectorAll('#research-feed [data-feed-id]')].map(e=>({id:e.dataset.feedId,published:e.dataset.published,href:e.querySelector('a').getAttribute('href')}));
   check(JSON.stringify(actualFeed)===JSON.stringify(expectedFeed),'all club events and lectures ordered by publication date');
+  for(const entry of doc.querySelectorAll('#research-feed [data-feed-id]')){const tile=entry.querySelector('time.feed-date');check(tile?.dateTime===entry.dataset.published&&tile.querySelector('.feed-day')?.textContent===entry.dataset.published.slice(8)&&tile.querySelector('.feed-year')?.textContent===entry.dataset.published.slice(0,4)&&!entry.querySelector('.research-glyph[aria-hidden]'),'feed publication date '+entry.dataset.feedId);}
   check(doc.querySelector('#constellation .actions a.primary').getAttribute('href')==='#feed'&&doc.querySelector('.signal-discover-link[data-discover=materials] strong').textContent==='Лента клуба','direct desktop and compact feed entry');
   for(const item of researchPublications){const card=[...doc.querySelectorAll('#resource-grid .resource')].find(x=>x.querySelector('a[href="'+item.page+'"]'));check(card&&(!item.questionAnchor||card.querySelector('a[href="'+item.page+item.questionAnchor+'"]')),'research library links '+item.id);}
  }
