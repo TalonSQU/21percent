@@ -320,6 +320,7 @@ async function run(){
   check([...doc.querySelectorAll('#research-catalog .research-entry a')].map(a=>a.getAttribute('href')).join(',')===recentResearch(researchPublications.length).map(x=>x.page).join(','),'research catalog order');
   const actualFeed=[...doc.querySelectorAll('#research-feed [data-feed-id]')].map(e=>({id:e.dataset.feedId,published:e.dataset.published,href:e.querySelector('a').getAttribute('href')}));
   check(JSON.stringify(actualFeed)===JSON.stringify(expectedFeed),'all club events and lectures ordered by publication date');
+  for(const entry of doc.querySelectorAll('#research-feed [data-feed-id]')){const tile=entry.querySelector('time.feed-date');check(tile?.dateTime===entry.dataset.published&&tile.querySelector('.feed-day')?.textContent===entry.dataset.published.slice(8)&&tile.querySelector('.feed-year')?.textContent===entry.dataset.published.slice(0,4)&&!entry.querySelector('.research-glyph[aria-hidden]'),'feed publication date '+entry.dataset.feedId);}
   check(doc.querySelector('#constellation .actions a.primary').getAttribute('href')==='#feed'&&doc.querySelector('.signal-discover-link[data-discover=materials] strong').textContent==='Лента клуба','direct desktop and compact feed entry');
   for(const item of researchPublications){const card=[...doc.querySelectorAll('#resource-grid .resource')].find(x=>x.querySelector('a[href="'+item.page+'"]'));check(card&&(!item.questionAnchor||card.querySelector('a[href="'+item.page+item.questionAnchor+'"]')),'research library links '+item.id);}
  }

@@ -59,15 +59,20 @@ function dateText(date){return date.split('-').reverse().join('.');}
 function dateMarkup(date,label=dateText(date)){return '<time datetime="'+escapeHTML(date)+'">'+escapeHTML(label)+'</time>';}
 function eventStatus(e){return ({planned:'Проведение не подтверждено',held:'Проведено',cancelled:'Отменено'})[e.status];}
 function eventWhen(e){return dateMarkup(e.date)+' · '+escapeHTML(e.time)+(e.timezone?' ('+escapeHTML(e.timezone)+')':'')+' · '+escapeHTML(e.venue);}
-function renderFeedCard(entry,index){
+function feedDate(date){
+ const [year,month,day]=date.split('-');
+ const months=["янв","фев","мар","апр","май","июн","июл","авг","сен","окт","ноя","дек"];
+ return '<time class="research-glyph feed-date" datetime="'+escapeHTML(date)+'" aria-label="Дата публикации: '+escapeHTML(dateText(date))+'"><span class="feed-day">'+day+'</span><span class="feed-month">'+months[Number(month)-1]+'</span><span class="feed-year">'+year+'</span></time>';
+}
+function renderFeedCard(entry){
  const {kind,id,published,item}=entry;
  const event=kind==='event';
- const meta=(event?'АНОНС ВСТРЕЧИ':'ЛЕКЦИЯ · '+escapeHTML(item.category.toUpperCase()))+' · '+dateMarkup(published);
+ const meta=event?'АНОНС ВСТРЕЧИ':'ЛЕКЦИЯ · '+escapeHTML(item.category.toUpperCase());
  const note=event?'<p class="micro">Дата встречи: '+eventWhen(item)+' · '+eventStatus(item)+'</p>':'';
  const href=event?'#'+item.id:item.page;
  const schedule=event?resolveEventSchedule(item):null;
  const eventData=event?' data-event-date="'+escapeHTML(item.date)+'" data-event-status="'+escapeHTML(item.status)+'"'+(schedule?' data-event-start="'+schedule.start+'" data-event-end="'+schedule.end+'"':''):'';
- return '<article class="research-entry" data-feed-id="'+escapeHTML(id)+'" data-feed-kind="'+kind+'" data-published="'+escapeHTML(published)+'"'+eventData+'><span class="research-glyph" aria-hidden="true">'+String(index+1).padStart(2,'0')+'</span><div><p class="micro">'+meta+'</p><h3>'+escapeHTML(item.title)+'</h3>'+note+'<p>'+escapeHTML(event?item.invitation:item.description)+'</p></div><a class="button primary" href="'+escapeHTML(href)+'">'+(event?'Подробнее ↗':'Открыть презентацию ↗')+'</a></article>';
+ return '<article class="research-entry" data-feed-id="'+escapeHTML(id)+'" data-feed-kind="'+kind+'" data-published="'+escapeHTML(published)+'"'+eventData+'>'+feedDate(published)+'<div><p class="micro">'+meta+'</p><h3>'+escapeHTML(item.title)+'</h3>'+note+'<p>'+escapeHTML(event?item.invitation:item.description)+'</p></div><a class="button primary" href="'+escapeHTML(href)+'">'+(event?'Подробнее ↗':'Открыть презентацию ↗')+'</a></article>';
 }
 function paragraphs(value,strong=false){return value?value.split(/\n+/).map(p=>'<p>'+(strong?'<strong>':'')+escapeHTML(p)+(strong?'</strong>':'')+'</p>').join(''):'';}
 function renderEventDetail(e,publications){
