@@ -176,6 +176,8 @@ def probe(expect_current):
         ASSETS['portal/previews.mjs'] = ASSETS['portal/app.mjs']
         for name in ('social-preview.png', 'social-preview-dark.png', 'avatar-light.png', 'avatar-dark.png', 'maximus-avatar.png', 'maximus-welcome.png'):
             ASSETS['portal/'+name] = {'image/png'}
+        ASSETS['axentor/index.html'] = {'text/html'}
+        ASSETS['axentor/'] = {'text/html'}
         ASSETS['ruble/index.html'] = {'text/html'}
         ASSETS['ruble/offline.html'] = {'text/html'}
         ASSETS['ruble/detail.html'] = {'text/html'}

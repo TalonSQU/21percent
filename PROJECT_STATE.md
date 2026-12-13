@@ -2,6 +2,10 @@
 
 Актуализация: 13.12.2026. Источник фактов — GitHub refs, CI и решения владельца; этот файл только рабочий указатель.
 
+## Публикация гостевой лекции — кандидат 0.2.3
+
+13.12.2026 владелец подтвердил встречу и спикера Олесю Шатову, поручил добавить предоставленную HTML-презентацию в лекции и ленту. 23 слайда, публичная копия без служебных заметок, пропуски показателей не заполнены догадками. Отдельный формализованный итог мероприятия #206 пока не оформлен. CI/merge/Pages pending; production MAXIMUS не изменять. U01 продолжается отдельно: изменение реестра лекций в content.mjs требует отдельной проверки сборки, не ослаблять source guard.
+
 ## Текущая цель — MAXIMUS U01 / #211
 
 RELEASE-020 #223 закрыта: 0.2.1 exact main 4fe2448d92c593396c4aba215dc2d9c5a7883def, quality 49155587229/runtime 49155587118/public 49155587153/maintenance 49156524507 PASS, 55 тестов, оба historical release readback PASS, exact v0.2.1 tag; latest immutable v0.2.0 сохранён. Кандидат 0.2.2 добавляет только offline source scope screen (U01 первая часть); semantic event provenance, exact bundle/digest, trusted main authorization и production preflight отдельно. E01/E03 #206 WAITING, фактический итог встречи не утверждён. Не изменять cloud/webhook. GitHub-only.

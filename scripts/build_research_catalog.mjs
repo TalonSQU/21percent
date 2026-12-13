@@ -84,6 +84,10 @@ export function validateResearchPublications(items){
   if(typeof item.page!=='string'||!item.page.endsWith('/')||!slug.test(item.page.slice(0,-1))||pages.has(item.page))throw Error('Некорректный или повторный адрес исследования: '+item.id);
   if(!isCalendarDate(item.date))throw Error('Некорректная дата исследования: '+item.id);
   for(const key of ['title','description','category'])if(typeof item[key]!=='string'||!item[key].trim())throw Error('Не заполнено поле '+key+' исследования '+item.id);
+  if(item.format==='guest'){
+   if(typeof item.speaker!=='string'||!item.speaker.trim()||!Number.isSafeInteger(item.slideCount)||item.slideCount<1||item.slideCount>100||item.sourceChecks!==undefined||item.questionAnchor!==undefined)throw Error('Некорректная гостевая лекция: '+item.id);
+   ids.add(item.id);pages.add(item.page);continue;
+  }
   if(item.format!=='interactive')throw Error('Требуется интерактивный формат: '+item.id);
   if(item.questionAnchor!==undefined&&!/^#[a-zA-Z][a-zA-Z0-9_-]*$/.test(item.questionAnchor))throw Error('Некорректный якорь вопросов: '+item.id);
   const checks=item.sourceChecks;
@@ -113,6 +117,10 @@ export function validateResearchPages(items,readPage){
  for(const item of items){
   const html=readPage(item.page+'index.html');
   if(typeof html!=='string')throw Error('Нет страницы исследования: '+item.id);
+  if(item.format==='guest'){
+   if(!html.includes('name="club-guest-lecture" content="'+item.id+'"')||!html.includes(escapeHTML(item.speaker))||!html.includes('href="../#research"')||[...html.matchAll(/<section class="slide\b/g)].length!==item.slideCount||/<aside class="notes">|<script[^>]+src=|<link[^>]+https?:/i.test(html))throw Error('Некорректная страница гостевой лекции: '+item.id);
+   continue;
+  }
   const main=[...html.matchAll(/<main\b[^>]*>/gi)].map(m=>m[0]);
   if(main.length!==1||!/\bdata-research-presentation(?:\s|=|>)/.test(main[0])||!main[0].includes('data-presentation-mode="living-canvas"'))throw Error('Нет общего полотна: '+item.id);
   const ids=[...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1]);
