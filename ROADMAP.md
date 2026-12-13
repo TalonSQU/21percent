@@ -27,7 +27,8 @@
 | FEED-01 | Единая лента мероприятий и лекций | DONE | #203 закрыта; 0.1.84, хронология, генерация, быстрый вход, CI, публикация и владельческая приёмка |
 | EVENTS-01 | Управление мероприятиями | IN_PROGRESS | #206; E01–E04 интегрированы, E05 живые формы и приёмка |
 | MAXIMUS-CLOUD-01 | Независимый облачный webhook | IN_PROGRESS | #211; первая облачная версия активирована, stage 49076628974/activation 49078588904/acceptance 49080462297 PASS; владелец 8/8, PC-off, scope/privacy и RF без VPN подтверждены отдельно. C02 универсальный rollout, C04 live rollback после регистрации остаются открытыми. |
-| RELEASE-020 | Выпуск 0.2.0 | REVIEW | #223; immutable/latest release 480181940 опубликован; exact tag PASS. Maintenance 49081493887 FAIL после публикации, поле отказа не сохранено; кандидат 0.2.1 разделяет POST acknowledgement и независимый readback, проверяет точные notes и требует exact CI/maintenance. |
+| RELEASE-020 | Выпуск 0.2.0 | DONE | #223 закрыта; immutable/latest 480181940, exact tag; 0.2.1 main CI/maintenance 49156524507 и оба historical release readback PASS. |
+| MAXIMUS-U01 | Offline допуск области изменений | IN_PROGRESS | #211; кандидат 0.2.2 проверяет точные Git inputs, защищённые файлы и версию; semantic provenance и bundle evidence отдельно. |
 | R03 | Практикум | IN_PROGRESS | Стартовые кейсы и расширяемый набор задач |
 | R04 | Игры | IN_PROGRESS | Проверенные сценарии и результаты тестов |
 | R05 | Совместные инструменты | PLANNED | Отобранные задачи и проверяемые результаты |
