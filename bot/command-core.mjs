@@ -1,5 +1,5 @@
 // Portable MAXIMUS command logic. No platform I/O.
-import {resolveEventSchedule,selectUpcomingEvent} from '../docs/portal/content.mjs';
+import {resolveEventSchedule,selectUpcomingEvent} from '../docs/portal/event-schedule.mjs';
 // The same selector and UTC conversion used by the portal. The registry is
 // the checked-in release snapshot; updating a running bot is a separate step.
 export function nearestEvent(events,now){

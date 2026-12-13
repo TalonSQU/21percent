@@ -176,6 +176,8 @@ def probe(expect_current):
         ASSETS['portal/previews.mjs'] = ASSETS['portal/app.mjs']
         for name in ('social-preview.png', 'social-preview-dark.png', 'avatar-light.png', 'avatar-dark.png', 'maximus-avatar.png', 'maximus-welcome.png'):
             ASSETS['portal/'+name] = {'image/png'}
+        for name in ('event-schedule.mjs','publications.mjs'):
+            ASSETS['portal/'+name] = ASSETS['portal/app.mjs']
         ASSETS['axentor/index.html'] = {'text/html'}
         ASSETS['axentor/'] = {'text/html'}
         ASSETS['ruble/index.html'] = {'text/html'}
@@ -271,6 +273,10 @@ def probe(expect_current):
         check(("from './content.mjs?v=" + expected + "';").encode("utf-8") in ordinary_app, "Versioned content import missing")
         ordinary_content, _ = fetch(content_path)
         check(ordinary_content == assets["portal/content.mjs"][0], "Linked content differs from fresh probe")
+        publication_path = "portal/publications.mjs?v=" + expected
+        ordinary_publications, _ = fetch(publication_path)
+        check(("from './publications.mjs?v=" + expected + "';").encode("utf-8") in ordinary_content, "Versioned publications import missing")
+        check(ordinary_publications == assets["portal/publications.mjs"][0], "Linked publications differ from fresh probe")
         for path in ("oasis/", "portal/social-preview-dark.png"):
             ordinary, _ = fetch(path)
             check(ordinary == assets[path][0], "Canonical preview resource differs from fresh probe: " + path)
