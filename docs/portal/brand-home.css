@@ -1136,3 +1136,12 @@ body{background:radial-gradient(ellipse at 86% 0%,#A970FF12,transparent 46rem),v
 #feed-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;min-width:0}
 #feed-next{margin:0;min-width:0;max-width:100%}
 #feed-tools .button,#event-archive a{display:inline-flex;align-items:center;min-height:44px;min-width:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+
+/* Calendar dates in the chronological feed; catalog glyphs are unchanged. */
+#research-feed .research-entry{grid-template-columns:66px minmax(0,1fr) auto}
+#research-feed .feed-date{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;aspect-ratio:auto;min-height:76px;padding:6px 4px;line-height:1;color:var(--signal);font-variant-numeric:tabular-nums;white-space:nowrap}
+#research-feed .feed-day{font:700 24px/1 monospace}
+#research-feed .feed-month{font:600 11px/1.2 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.04em}
+#research-feed .feed-year{font:500 10px/1.2 monospace;color:var(--muted)}
+@media(max-width:1050px){#research-feed .research-entry{grid-template-columns:60px minmax(0,1fr)}}
+@media(max-width:520px){#research-feed .research-entry{grid-template-columns:54px minmax(0,1fr);gap:10px;align-items:start}#research-feed .feed-date{min-height:64px}#research-feed .feed-day{font-size:21px}#research-feed .research-entry .button{grid-column:1/-1;justify-self:stretch}}
