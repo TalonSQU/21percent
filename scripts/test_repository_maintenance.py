@@ -505,6 +505,39 @@ class MaintenanceTests(unittest.TestCase):
             push.assert_not_called()
             git.assert_not_called()
 
+    def test_release_body_readback_preserves_content(self):
+        notes = "# 0.2.0\n\nТекст\n"
+        record = {"tag_name": "v0.2.0", "name": "v0.2.0", "draft": False,
+                  "prerelease": False, "published_at": "time", "id": 5}
+        for body in (notes, notes[:-1]):
+            with self.subTest(body=body):
+                self.assertEqual(m.verify_release_record(dict(record, body=body), "0.2.0", notes), 5)
+        for body in (None, notes + "\n", notes.replace("Текст", "Другой текст"),
+                     notes.replace("Текст", "Текст "), notes.replace("\n\n", "\n"),
+                     notes.replace("\n", "\r\n"), " " + notes):
+            with self.subTest(body=body):
+                with self.assertRaisesRegex(RuntimeError, "never overwrite"):
+                    m.verify_release_record(dict(record, body=body), "0.2.0", notes)
+        self.assertFalse(m.release_body_matches("text", "text\n\n"))
+        self.assertFalse(m.release_body_matches("text\n", "text"))
+
+    def test_historical_release_uses_exact_tagged_notes_read_only(self):
+        notes = "# 0.2.0\n\nРезультат\nОграничения\n"
+        record = {"tag_name": "v0.2.0", "name": "v0.2.0", "body": notes[:-1],
+                  "draft": False, "prerelease": False, "published_at": "time", "id": 5}
+        with patch.object(m, "release_notes", return_value=notes) as read, \
+                patch.object(m, "find_release", return_value=record) as lookup, \
+                patch.object(m, "urlopen") as post:
+            self.assertEqual(m.verify_historical_release("0.2.0", self.sha), 5)
+            read.assert_called_once_with("0.2.0", self.sha)
+            lookup.assert_called_once_with("0.2.0")
+            post.assert_not_called()
+        for bad in (None, dict(record, body="different"), dict(record, draft=True)):
+            with patch.object(m, "release_notes", return_value=notes), \
+                    patch.object(m, "find_release", return_value=bad):
+                with self.assertRaisesRegex(RuntimeError, "never overwrite"):
+                    m.verify_historical_release("0.2.0", self.sha)
+
     def test_release_publication_create_once_and_readback(self):
         notes = "# 0.1.0\n\nРезультат\nОграничения"
         record = {"tag_name": "v0.1.0", "name": "v0.1.0", "body": notes,

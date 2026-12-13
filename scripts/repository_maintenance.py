@@ -422,14 +422,28 @@ def find_release(version):
     return matches[0] if matches else None
 
 
+def release_body_matches(body, notes):
+    """GitHub readback may omit exactly one terminal LF from submitted notes.
+
+    Keep every other character significant; never strip arbitrary whitespace.
+    """
+    return isinstance(body, str) and (body == notes or (
+        notes.endswith("\n") and body == notes[:-1]))
+
+
 def verify_release_record(record, version, notes):
     if (not record or record.get("tag_name") != "v" + version
             or record.get("name") != "v" + version
             or record.get("draft") is not False or record.get("prerelease") is not False
-            or record.get("body") != notes or not record.get("published_at")
+            or not release_body_matches(record.get("body"), notes) or not record.get("published_at")
             or not isinstance(record.get("id"), int)):
         raise RuntimeError("Existing release differs; never overwrite")
     return record["id"]
+
+
+def verify_historical_release(version, commit):
+    """Read-only check against notes from the tagged commit, never current main."""
+    return verify_release_record(find_release(version), version, release_notes(version, commit))
 
 
 def publish_release(version, commit, tip, plan, opened):
@@ -582,6 +596,9 @@ def main():
             if is_release_version(version):
                 try:
                     verify_release_tag(version, sha)
+                    if sha != tip:
+                        release_id = verify_historical_release(version, sha)
+                        lines.append(f"RELEASE_READBACK v{version} commit {sha} id {release_id}")
                 except (RuntimeError, HTTPError, URLError, TimeoutError, ValueError) as exc:
                     errors.append(f"FAILED annotated tag v{version}: {exc}")
                     continue
