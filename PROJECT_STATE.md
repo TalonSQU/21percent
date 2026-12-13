@@ -2,6 +2,10 @@
 
 Актуализация: 13.12.2026. Источник фактов — GitHub refs, CI и решения владельца; этот файл только рабочий указатель.
 
+## MAXIMUS — кандидат 0.2.4
+
+0.2.3 #227 merged 1de695238f24fb401a08a5298b72232a3068beb2, candidate CI 3/3 PASS, 92 visual comparisons: 80 unchanged, 12 expected. Main runtime PASS, Pages/public/quality pending at branch creation. 0.2.4 separates lecture registry and schedule functions; exact source extraction, no production writes. Original 0.2.0 scope guard remains fail-closed for this migration; new reviewed baseline is a separate gate. Do not merge before 0.2.3 public deployment verified. #206 owner outcome form separate.
+
 ## Публикация гостевой лекции — кандидат 0.2.3
 
 13.12.2026 владелец подтвердил встречу и спикера Олесю Шатову, поручил добавить предоставленную HTML-презентацию в лекции и ленту. 23 слайда, публичная копия без служебных заметок, пропуски показателей не заполнены догадками. Отдельный формализованный итог мероприятия #206 пока не оформлен. CI/merge/Pages pending; production MAXIMUS не изменять. U01 продолжается отдельно: изменение реестра лекций в content.mjs требует отдельной проверки сборки, не ослаблять source guard.
