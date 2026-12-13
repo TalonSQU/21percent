@@ -1,4 +1,4 @@
-export const VERSION = '0.2.2';
+export const VERSION = '0.2.3';
 export const BASE = 'https://github.com/TalonSQU/21percent/blob/main/';
 // Event schedule: resolve an explicitly zoned local interval to UTC instants.
 // Reject clock gaps and repeated clock times rather than choosing an offset.
@@ -46,6 +46,7 @@ export function selectUpcomingEvent(events,now=Date.now()){
  return candidates.sort((a,b)=>(a.mode==='scheduled-now'?0:1)-(b.mode==='scheduled-now'?0:1)||a.sort-b.sort||a.id.localeCompare(b.id,'en'))[0]??null;
 }
 export const researchPublications = [
+  {"id":"axentor","title":"Твои навыки — твой бизнес","description":"Олеся Шатова — спикер встречи 13 декабря. Кейс компании «Аксентор»: первые три месяца, поиск клиентов, команда, рабочие процессы и применение ИИ. 23 слайда.","date":"2026-12-13","category":"Предпринимательство","page":"axentor/","format":"guest","speaker":"Олеся Шатова","slideCount":23,"keywords":"Олеся Шатова Аксентор навыки бизнес клиенты команда ИИ маркетинг продажи"},
   {
     "id": "ruble",
     "title": "Цифровой рубль",

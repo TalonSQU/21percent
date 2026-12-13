@@ -3,5 +3,10 @@
     "id": "ruble",
     "page": "ruble/",
     "approved": "2026-11-29"
+  },
+  {
+    "id": "axentor",
+    "page": "axentor/",
+    "approved": "2026-12-13"
   }
 ]
