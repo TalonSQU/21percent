@@ -88,6 +88,7 @@ html:not(.present) #ui{opacity:.95}
 html:not(.present) #prev,html:not(.present) #next,html:not(.present) #full{display:none}
 #ui:hover{opacity:1}
 #ui button{background:#221B13;border:1px solid #3A3025;color:#F7F3EA;border-radius:8px;padding:10px 14px;font:16px var(--sans);cursor:pointer}
+#ui button[hidden]{display:none}
 #ui button:hover{border-color:var(--gold);color:var(--gold)}
 #notes{position:fixed;left:0;right:0;bottom:0;max-height:38vh;overflow:auto;background:rgba(21,17,12,.97);border-top:2px solid var(--gold);color:#F7F3EA;font:18px/1.55 var(--sans);padding:18px 28px 60px;z-index:40;display:none;white-space:pre-wrap}
 #notes.on{display:block}

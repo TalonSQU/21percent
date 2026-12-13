@@ -216,6 +216,11 @@ def probe(expect_current):
           "Inconsistent deployed versions")
     if expect_current:
         check_home_contract(html)
+        guest = assets['axentor/index.html'][0].decode('utf-8')
+        check('name="club-guest-lecture" content="axentor"' in guest and '<b>Олеся Шатова</b>' in guest
+              and guest.count('<section class="slide') == 23 and '<aside class="notes">' not in guest
+              and 'href="../#research"' in guest, 'Guest lecture content mismatch')
+        check('data-feed-id="lecture:axentor"' in html and 'href="axentor/"' in html, 'Missing guest lecture in feed/catalog')
         check('href="../#research"' in assets['ruble/index.html'][0].decode('utf-8'), 'Missing return to root lecture contents')
         check(re.search(r'<html[^>]+data-theme="dark"', html) and '<meta name="theme-color" content="#0B1016">' in html, 'Missing static dark default')
         check('<h2 id="mascot-title">MAXIMUS</h2>' in html and '@MaximusMD_bot' in html, 'Missing mascot identity or registered username')
