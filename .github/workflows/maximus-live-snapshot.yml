@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       expected_sha:
-        description: Exact accepted main 0.2.9 SHA
+        description: Exact accepted main 0.2.10 SHA
         type: string
         required: true
       confirmation:
@@ -59,12 +59,7 @@ jobs:
           }
           trap cleanup EXIT
           git worktree add --detach "$root/source" f7ae11f0a916d169c7cacb85ae5fd2d8d8dcdfe7
-          (
-            cd "$root/source"
-            echo 'b90734079d068d2ca6fdb636bef9e7acdf294f07592832a25bac98847983  package-lock.json' | sha256sum --check
-            npm ci --no-audit --no-fund
-            ./node_modules/.bin/wrangler deploy --dry-run --outdir "$root/bundle"
-          )
+          bash scripts/maximus_snapshot_rebuild.sh "$root/source" "$root/bundle"
           python3 scripts/maximus_snapshot_entry.py --prepare "$root/bundle" --output "$RUNNER_TEMP/accepted-module.bin"
       - name: Transfer only verified accepted bytes
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

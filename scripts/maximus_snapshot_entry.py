@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = "maximus-live-snapshot.yml"
 ENVIRONMENT = "maximus-readonly"
 CONFIRMATION = "READ_MAXIMUS_ACCEPTED_STATE"
-VERSION = "0.2.9"
+VERSION = "0.2.10"
 ACCEPTED_BYTES = 61947
 
 
