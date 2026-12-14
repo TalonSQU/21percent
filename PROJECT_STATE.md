@@ -4,6 +4,11 @@
 
 ## Активная цель MAXIMUS-CLOUD-01
 
+### U03 — DONE; U04 protected candidate
+
+U03 49279832547/stage 151619866552 SUCCESS, verified version `6468cf6c-a3d0-4727-aa57-e5bdb1dcecca`, module SHA-256 33d87ab13087e8eee0e4c18ecdc2289f7290f166aa4971036edd6086788f3366, former enabled version 15502a1d-c7e8-4917-b1d0-9266d5f080a0 unchanged, namespace/webhook verified. Write step 2026-12-14T12:08:56Z–12:10:42Z. #241 merged 0.2.15 `a4346ad457aeb6baeeec9f19e1612956137377ad`, exact reviewed tree 9c1c4e9f6ac474e516d6d12610f9302846a9ddb0, PR 3/3 PASS 182 Python/29 Node. Main CI pending at preparation. 0.2.16 adds protected U04 workflow, exact stage run/approval/job/chronology/source and new explicit owner approval, one run/attempt, exact target hard-coded, no new upload, no automatic rollback. Reuse existing maximus-production environment, separate from stage/read-only; verify its protection before dispatch. One new scoped account editor + metadata reader token MAXIMUS_ACTIVATE_API_TOKEN; reuse existing CLOUDFLARE_ACCOUNT_ID/MAXIMUS_BOT_TOKEN/TELEGRAM_WEBHOOK_SECRET, never read or replace them. Legacy broad CLOUDFLARE_API_TOKEN not mapped. Rebuild uses independent worktrees, transferred bytes independently checked, no secrets in rebuild. HOLD until accepted 0.2.15 main, exact new CI/tag and owner setup. #236 unchanged. No activation by this PR.
+
+
 ### U03 — защищённый второй запуск; U04 offline contract
 
 0.2.14 exact main `2bcf3e32b9ba1678e36e633c978f8b610c861a78`, tag + 5/5 CI PASS. Owner run 49279832547 number 2/attempt 1, rebuild 151619477618 PASS (admission, exact module builds, SQLite transition, artifact 16748463302), stage 151619866552 WAIT_OWNER at observation. No stage result yet. Preserve exact main until U03 verified result. Candidate 0.2.15: pure U04 activation contract only, requires separate successful staging provenance and approval, exact old/new module bytes, four versions and old deployment, one injected deployment write, canonical repeated readback, no retries. No CLI, credentials, production workflow, event change or traffic authorization. CI pending. #236 deferred pending migration. TESSERA Repository Workflow pinned 037e9c6231a7d05ba8606fabbf8a9da45930562d applied; no local install.
