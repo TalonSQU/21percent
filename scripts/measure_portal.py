@@ -548,7 +548,7 @@ def heap(dev):
             if key in values}
 
 
-def measure(chrome, compare_baseline=False, compare_universe=False):
+def measure(chrome, compare_baseline=False, compare_universe=False, *, signal_nav_only=False):
     report = {"schema": 1, "commit": subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
         "version": (ROOT / "VERSION").read_text(encoding="utf-8").strip(),
@@ -588,6 +588,19 @@ def measure(chrome, compare_baseline=False, compare_universe=False):
                     addEventListener('error',()=>window.__labErrors++,true);
                     addEventListener('unhandledrejection',()=>window.__labErrors++);
                 """)
+                if signal_nav_only:
+                    # Reuse the same isolated browser and cleanup, but do not
+                    # repeat unrelated interaction suites or alter their baseline.
+                    report["profile"] = "signal-nav-only"
+                    report["method"] = {"navigation_repeats": NAV_REPEATS,
+                                        "renderer_pairs_per_cache_mode": NAV_REPEATS,
+                                        "timing_unit": "ms", "transfer_unit": "bytes"}
+                    report.pop("scenarios")
+                    report["signal_nav_attribution"] = paired_resource_measurement(
+                        dev, proc, url, baseline_path=ROOT / "benchmarks/signal-nav-baseline.json",
+                        trace_renderer=True)
+                    report["page_errors_observed"] = 0
+                    return report
                 for page, suffix in (("portal", "index.html"), ("ruble", "ruble/")):
                     for disabled in (True, False):
                         dev.call("Network.setCacheDisabled", cacheDisabled=disabled)
@@ -737,11 +750,16 @@ def main():
                         help="Measure the historical and current portal on the same runner")
     parser.add_argument("--universe-baseline", action="store_true",
                         help="Measure the pre-S1 universe and current route on the same runner")
+    parser.add_argument("--signal-nav-only", action="store_true",
+                        help="Profile SIGNAL NAV baseline and renderer without full portal suite")
     args = parser.parse_args()
+    if args.signal_nav_only and (args.resource_baseline or args.universe_baseline):
+        parser.error("--signal-nav-only cannot be combined with full-suite baselines")
     chrome = next((shutil.which(n) for n in ("google-chrome", "chromium", "chromium-browser")
                    if shutil.which(n)), None)
     ensure(chrome, "Chrome or Chromium required")
-    report = measure(chrome, args.resource_baseline, args.universe_baseline)
+    report = measure(chrome, args.resource_baseline, args.universe_baseline,
+                     signal_nav_only=args.signal_nav_only)
     data = json.dumps(report, ensure_ascii=False, sort_keys=True)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -762,19 +780,21 @@ def main():
                 "navigation": value["navigation"],
                 "changed_resources": [row for row in value["differences"] if row["delta"] != 0]}
         print(marker + " " + json.dumps(summary, sort_keys=True), flush=True)
-        if key == "resource_attribution":
+        if key == "resource_attribution" or (key == "signal_nav_attribution" and args.signal_nav_only):
+            prefix = "SIGNAL_NAV" if key == "signal_nav_attribution" else "PORTAL"
             phases = {"baseline_commit": attribution["baseline_commit"],
                       "current_commit": report["commit"],
                       "method": attribution["method"],
                       "cache_modes": {mode: value["phase_attribution"]
                                       for mode, value in attribution["cache_modes"].items()}}
-            print("PORTAL_PHASES " + json.dumps(phases, sort_keys=True), flush=True)
+            print(prefix + "_PHASES " + json.dumps(phases, sort_keys=True), flush=True)
             renderer = {"baseline_commit": attribution["baseline_commit"],
                         "current_commit": report["commit"],
                         "cache_modes": attribution["renderer_attribution"]}
-            print("PORTAL_RENDERER " + json.dumps(renderer, sort_keys=True), flush=True)
+            print(prefix + "_RENDERER " + json.dumps(renderer, sort_keys=True), flush=True)
         report = {name: value for name, value in report.items() if name != key}
-    print("PORTAL_PERFORMANCE " + json.dumps(report, ensure_ascii=False, sort_keys=True), flush=True)
+    marker = "SIGNAL_NAV_PROFILE" if args.signal_nav_only else "PORTAL_PERFORMANCE"
+    print(marker + " " + json.dumps(report, ensure_ascii=False, sort_keys=True), flush=True)
 
 
 if __name__ == "__main__":

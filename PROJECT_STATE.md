@@ -4,7 +4,13 @@
 
 ## Активная цель MAXIMUS-CLOUD-01
 
-### U02 — кандидат 0.2.9
+### U02 — интегрирована 0.2.9; независимая диагностика 0.2.10
+
+#234 merged `ac3a999e2c8936fafd080fd088d2e131adb49c9d`, PR quality 49230159169/runtime 49230159123/public 49230159131 PASS, 92/92 визуальных сравнений без изменений, 164 Python + 28 Node/workerd, historical artifact 61947 Б SHA-256 OK, recovery goal MAXIMUS-CLOUD-01 PASS. 0.2.9 main CI/Pages/maintenance/tag на момент подготовки ещё требуют итоговой сверки. U02 требуется реальное read-only окружение, credentials и владельческий запуск exact 0.2.9; до результата не менять main, не переносить version gate и не выполнять облачных записей.
+
+0.2.10 — независимый draft-кандидат только для диагностики производительности: `--signal-nav-only` использует существующую browser/trace методику и pinned SIGNAL baseline; отдельный PR workflow с лимитом 5 мин, агрегаты и retention 7 дней, без raw trace, cloud credentials и дополнительной нагрузки на required quality job. Исходный дизайн и baseline не менять. Слияние HOLD до владельческого U02 readback 0.2.9; diagnostic CI не подтверждает оптимизацию. #206 живые формы WAITING.
+
+### U02 — исторический кандидат 0.2.9
 
 #211 IN_PROGRESS. 0.2.8 #233 merged `6e854d04fa9cac40574946682adeea96bc43420b`, PR quality 49226958984/runtime 49226958769/public 49226958883 PASS, 92/92 визуальных сравнений без изменений; exact main runtime 49228995065/public 49228995047/Pages 49228993550 PASS, quality 49228995093/maintenance/tag на момент подготовки ещё требуют итоговой сверки. Локальная 0.2.7 синхронизирована, fast-forward только принятой версии.
 

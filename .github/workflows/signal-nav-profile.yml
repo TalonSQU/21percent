@@ -1,0 +1,50 @@
+name: SIGNAL NAV focused profile
+
+on:
+  pull_request:
+    paths:
+      - scripts/measure_portal.py
+      - scripts/test_measure_portal.py
+      - .github/workflows/signal-nav-profile.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signal-nav-profile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify exact candidate tree
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if test "$GITHUB_EVENT_NAME" = pull_request; then
+            [[ "$PR_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+            test "$(git rev-parse "$PR_HEAD_SHA^{tree}")" = "$(git rev-parse HEAD^{tree})"
+          else
+            test "$GITHUB_REF" = refs/heads/main
+            test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          fi
+          echo "SIGNAL_NAV_PROFILE_TREE $(git rev-parse HEAD^{tree})"
+      - name: Verify profiling summary tests
+        run: python3 -m unittest discover -s scripts -p test_measure_portal.py -v
+      - name: Profile SIGNAL NAV independently of required quality CI
+        run: python3 scripts/measure_portal.py --signal-nav-only --out "$RUNNER_TEMP/signal-nav-profile.json"
+      - name: Preserve bounded aggregate report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signal-nav-profile-${{ github.run_id }}
+          path: ${{ runner.temp }}/signal-nav-profile.json
+          if-no-files-found: error
+          retention-days: 7
