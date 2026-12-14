@@ -253,3 +253,5 @@ TD-PORTAL-001, TD-PORTAL-002 и TD-PORTAL-003: закрыты по резуль�
 - MAXIMUS U01 architectural transition (0.2.4 candidate): independent schedule module and lecture registry; exact CI and bundle migration review pending. No production authorization.
 
 0.2.6 — MAXIMUS U01 #211: перенос изолированной диагностики #230 на 0.2.5; точная привязка PR head tree/main SHA, старый и повторный dry-run, workerd, неизменность runtime/storage/event inputs, освобождение worktree. Критерии: exact CI/Pages/public/maintenance/tag и отдельное принятие нового digest; production не разрешён. U02–U06 и semantic event provenance остаются открытыми.
+
+0.2.7 — MAXIMUS U01 security prerequisite: offline Node.js 22.24.0, npm 10.9.9, unchanged lockfile. Повторить exact old/new/repeat, потребовать совпадение reviewed 0.2.6 digest; workerd, CI, Pages, maintenance/tag. Только затем перенос pin в применимые защищённые workflows и U02; без production writes.

@@ -67,7 +67,7 @@ def bundle_digest(directory):
     return bundle_measure(directory)[0]
 
 
-def evidence(target, old_dir, new_dir, repeat_dir, command=git):
+def evidence(target, old_dir, new_dir, repeat_dir, command=git, expected_candidate=None):
     result = source_bridge(target, command)
     roots = [Path(p).resolve() for p in (old_dir, new_dir, repeat_dir)]
     require(len(set(roots)) == 3, "INDEPENDENT_BUILD_DIRECTORIES_REQUIRED")
@@ -75,6 +75,11 @@ def evidence(target, old_dir, new_dir, repeat_dir, command=git):
         bundle_measure(p) for p in (old_dir, new_dir, repeat_dir))
     require(old == CANDIDATE_DIGEST, "ACCEPTED_BASE_DIGEST_MISMATCH")
     require(new == repeat, "TARGET_NOT_REPRODUCIBLE")
+    if expected_candidate is not None:
+        require(isinstance(expected_candidate, str) and len(expected_candidate) == 64
+                and all(ch in "0123456789abcdef" for ch in expected_candidate),
+                "EXPECTED_CANDIDATE_DIGEST_INVALID")
+        require(new == expected_candidate, "REVIEWED_CANDIDATE_DIGEST_MISMATCH")
     return {**result, "status": "MIGRATION_OFFLINE_BUILD_EVIDENCE",
             "accepted_module_sha256": old, "candidate_module_sha256": new,
             "candidate_repeat_sha256": repeat, "byte_identical": old == new,
@@ -89,9 +94,11 @@ def main():
     parser.add_argument("--old-bundle", required=True)
     parser.add_argument("--new-bundle", required=True)
     parser.add_argument("--repeat-bundle", required=True)
+    parser.add_argument("--expected-candidate-sha256")
     args = parser.parse_args()
     try:
-        result = evidence(args.target, args.old_bundle, args.new_bundle, args.repeat_bundle)
+        result = evidence(args.target, args.old_bundle, args.new_bundle, args.repeat_bundle,
+                          expected_candidate=args.expected_candidate_sha256)
     except Exception:
         print("MAXIMUS_MIGRATION_EVIDENCE_REFUSED", flush=True)
         raise SystemExit(1) from None
