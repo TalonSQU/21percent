@@ -69,7 +69,7 @@ def endpoint(profile):
         return None
 
 
-def navigate(dev, proc, url, research=False, oasis=False, resource_rows=False, universe=False):
+def navigate(dev, proc, url, research=False, oasis=False, resource_rows=False, universe=False, *, profile_details=False):
     ready = ("document.body?.classList.contains('live-ready')" if research else
              "!document.getElementById('library-controls')?.hidden && "
              "!!document.querySelector('#resource-grid .reader-open')")
@@ -83,14 +83,34 @@ def navigate(dev, proc, url, research=False, oasis=False, resource_rows=False, u
              " && performance.timeOrigin!==" + json.dumps(previous_origin) +
              " && document.readyState==='complete' && (" + ready + ")"), proc)
     return dev.evaluate("""(async()=>{
+      const observed=performance.now();
       await document.fonts.ready;
+      const fonts=performance.now();
       await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+      const frames=performance.now();
       const n=performance.getEntriesByType('navigation')[0];
       if(!n||!n.loadEventEnd)throw Error('Missing completed navigation timing');
       const entries=[n,...performance.getEntriesByType('resource')];
       const result={dom_content_loaded_ms:n.domContentLoadedEventEnd,
                     load_ms:n.loadEventEnd, ready_sample_ms:performance.now(),
                     transfer_bytes:entries.reduce((a,r)=>a+r.transferSize,0)};
+      if(""" + ("true" if profile_details else "false") + """){
+        result.ready_observed_ms=observed;
+        result.font_wait_ms=fonts-observed;
+        result.frame_wait_ms=frames-fonts;
+        result.cache_local_entries=0;
+        result.cache_validated_entries=0;
+        result.cache_network_entries=0;
+        result.cache_unclassified_entries=0;
+        for(const e of entries){
+          if(new URL(e.name).origin!==location.origin || e.encodedBodySize<=0)
+            result.cache_unclassified_entries++;
+          else if(e.transferSize===0)result.cache_local_entries++;
+          else if(e.transferSize===300)result.cache_validated_entries++;
+          else if(e.transferSize===e.encodedBodySize+300)result.cache_network_entries++;
+          else result.cache_unclassified_entries++;
+        }
+      }
       if(""" + ("true" if resource_rows and not universe else "false") + """){
         result.navigation_timing=Object.fromEntries([
           'startTime','responseStart','responseEnd','domInteractive',
@@ -477,16 +497,19 @@ def historical_docs(baseline_path=None):
         yield sha, root / "docs"
 
 
-def paired_resource_measurement(dev, proc, current_url, universe=False, *, baseline_path=None, trace_renderer=True):
+def paired_resource_measurement(dev, proc, current_url, universe=False, *, baseline_path=None, trace_renderer=True,
+                                controlled_cache=False, profile_details=False):
     """Alternate five A/B navigations per cache mode on the same runner."""
     if baseline_path is None and universe:
         baseline_path = ROOT / "benchmarks/universe-baseline.json"
     route = "universe/" if universe else "index.html"
-    with historical_docs(baseline_path) as (sha, before_dir), serve(before_dir) as before_url:
+    with historical_docs(baseline_path) as (sha, before_dir), serve(before_dir, controlled_cache=controlled_cache) as before_url:
         report = {"schema": 1, "baseline_commit": sha,
                   "method": "same browser, separate loopback origins, alternating A/B; "
                             "five navigations per cache mode; one warmup per origin",
                   "cache_modes": {}}
+        if profile_details:
+            report["cache_policy"] = "max-age=3600" if controlled_cache else "server default (heuristic freshness possible)"
         if universe:
             report["route"] = "/universe/"
         origins = {"baseline": before_url, "current": current_url}
@@ -501,7 +524,8 @@ def paired_resource_measurement(dev, proc, current_url, universe=False, *, basel
             for i in range(NAV_REPEATS):
                 order = ("baseline", "current") if i % 2 == 0 else ("current", "baseline")
                 for key in order:
-                    sample = navigate(dev, proc, origins[key] + route, resource_rows=True, universe=universe)
+                    sample = navigate(dev, proc, origins[key] + route, resource_rows=True, universe=universe,
+                                      profile_details=profile_details)
                     ensure(dev.evaluate("window.__labErrors===0"), "Page error during paired navigation")
                     samples[key].append(sample)
             summaries = {key: resource_summary(rows, directories[key]) for key, rows in samples.items()}
@@ -548,7 +572,9 @@ def heap(dev):
             if key in values}
 
 
-def measure(chrome, compare_baseline=False, compare_universe=False):
+def measure(chrome, compare_baseline=False, compare_universe=False, *, signal_nav_only=False, controlled_cache=False):
+    if controlled_cache and not signal_nav_only:
+        raise ValueError("Controlled cache is restricted to focused profile")
     report = {"schema": 1, "commit": subprocess.check_output(
         ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
         "version": (ROOT / "VERSION").read_text(encoding="utf-8").strip(),
@@ -563,7 +589,7 @@ def measure(chrome, compare_baseline=False, compare_universe=False):
                    "warm_cache": "cache enabled; one unmeasured navigation",
                    "timing_unit": "ms", "transfer_unit": "bytes"},
         "scenarios": {}}
-    with tempfile.TemporaryDirectory() as tmp, serve(ROOT / "docs") as url:
+    with tempfile.TemporaryDirectory() as tmp, serve(ROOT / "docs", controlled_cache=controlled_cache) as url:
         profile = Path(tmp) / "profile"
         profile.mkdir()
         start = time.monotonic()
@@ -588,6 +614,19 @@ def measure(chrome, compare_baseline=False, compare_universe=False):
                     addEventListener('error',()=>window.__labErrors++,true);
                     addEventListener('unhandledrejection',()=>window.__labErrors++);
                 """)
+                if signal_nav_only:
+                    # Reuse the same isolated browser and cleanup, but do not
+                    # repeat unrelated interaction suites or alter their baseline.
+                    report["profile"] = "signal-nav-controlled" if controlled_cache else "signal-nav-only"
+                    report["method"] = {"navigation_repeats": NAV_REPEATS,
+                                        "renderer_pairs_per_cache_mode": NAV_REPEATS,
+                                        "timing_unit": "ms", "transfer_unit": "bytes"}
+                    report.pop("scenarios")
+                    report["signal_nav_attribution"] = paired_resource_measurement(
+                        dev, proc, url, baseline_path=ROOT / "benchmarks/signal-nav-baseline.json",
+                        trace_renderer=True, controlled_cache=controlled_cache, profile_details=True)
+                    report["page_errors_observed"] = 0
+                    return report
                 for page, suffix in (("portal", "index.html"), ("ruble", "ruble/")):
                     for disabled in (True, False):
                         dev.call("Network.setCacheDisabled", cacheDisabled=disabled)
@@ -737,18 +776,28 @@ def main():
                         help="Measure the historical and current portal on the same runner")
     parser.add_argument("--universe-baseline", action="store_true",
                         help="Measure the pre-S1 universe and current route on the same runner")
+    parser.add_argument("--signal-nav-only", action="store_true",
+                        help="Profile SIGNAL NAV baseline and renderer without full portal suite")
+    parser.add_argument("--controlled-cache", action="store_true",
+                        help="Use explicit identical freshness on both focused-profile origins")
     args = parser.parse_args()
+    if args.controlled_cache and not args.signal_nav_only:
+        parser.error("--controlled-cache requires --signal-nav-only")
+    if args.signal_nav_only and (args.resource_baseline or args.universe_baseline):
+        parser.error("--signal-nav-only cannot be combined with full-suite baselines")
     chrome = next((shutil.which(n) for n in ("google-chrome", "chromium", "chromium-browser")
                    if shutil.which(n)), None)
     ensure(chrome, "Chrome or Chromium required")
-    report = measure(chrome, args.resource_baseline, args.universe_baseline)
+    report = measure(chrome, args.resource_baseline, args.universe_baseline,
+                     signal_nav_only=args.signal_nav_only, controlled_cache=args.controlled_cache)
     data = json.dumps(report, ensure_ascii=False, sort_keys=True)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(data + "\n", encoding="utf-8")
     for key, marker in (("resource_attribution", "RESOURCE_ATTRIBUTION"),
                         ("universe_attribution", "UNIVERSE_ATTRIBUTION"),
-                        ("signal_nav_attribution", "SIGNAL_NAV_ATTRIBUTION")):
+                        ("signal_nav_attribution", "SIGNAL_NAV_CONTROLLED_ATTRIBUTION"
+                         if args.controlled_cache else "SIGNAL_NAV_ATTRIBUTION")):
         if key not in report:
             continue
         attribution = report[key]
@@ -757,24 +806,29 @@ def main():
                    "method": attribution["method"], "cache_modes": {}}
         if "route" in attribution:
             summary["route"] = attribution["route"]
+        if "cache_policy" in attribution:
+            summary["cache_policy"] = attribution["cache_policy"]
         for mode, value in attribution["cache_modes"].items():
             summary["cache_modes"][mode] = {
                 "navigation": value["navigation"],
                 "changed_resources": [row for row in value["differences"] if row["delta"] != 0]}
         print(marker + " " + json.dumps(summary, sort_keys=True), flush=True)
-        if key == "resource_attribution":
+        if key == "resource_attribution" or (key == "signal_nav_attribution" and args.signal_nav_only):
+            prefix = ("SIGNAL_NAV_CONTROLLED" if args.controlled_cache else "SIGNAL_NAV") if key == "signal_nav_attribution" else "PORTAL"
             phases = {"baseline_commit": attribution["baseline_commit"],
                       "current_commit": report["commit"],
                       "method": attribution["method"],
                       "cache_modes": {mode: value["phase_attribution"]
                                       for mode, value in attribution["cache_modes"].items()}}
-            print("PORTAL_PHASES " + json.dumps(phases, sort_keys=True), flush=True)
+            print(prefix + "_PHASES " + json.dumps(phases, sort_keys=True), flush=True)
             renderer = {"baseline_commit": attribution["baseline_commit"],
                         "current_commit": report["commit"],
                         "cache_modes": attribution["renderer_attribution"]}
-            print("PORTAL_RENDERER " + json.dumps(renderer, sort_keys=True), flush=True)
+            print(prefix + "_RENDERER " + json.dumps(renderer, sort_keys=True), flush=True)
         report = {name: value for name, value in report.items() if name != key}
-    print("PORTAL_PERFORMANCE " + json.dumps(report, ensure_ascii=False, sort_keys=True), flush=True)
+    marker = ("SIGNAL_NAV_CONTROLLED_PROFILE" if args.controlled_cache else
+              "SIGNAL_NAV_PROFILE" if args.signal_nav_only else "PORTAL_PERFORMANCE")
+    print(marker + " " + json.dumps(report, ensure_ascii=False, sort_keys=True), flush=True)
 
 
 if __name__ == "__main__":

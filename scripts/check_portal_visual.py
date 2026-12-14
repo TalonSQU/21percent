@@ -48,10 +48,16 @@ def ensure(ok, msg):
         raise RuntimeError(msg)
 
 @contextmanager
-def serve(directory):
+def serve(directory, *, controlled_cache=False):
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *_):
             pass
+
+        def end_headers(self):
+            if controlled_cache:
+                # Lab only: explicit identical freshness, independent of file mtime.
+                self.send_header("Cache-Control", "max-age=3600")
+            super().end_headers()
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(directory)))
     worker = threading.Thread(target=server.serve_forever, daemon=True)
     worker.start()

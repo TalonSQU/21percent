@@ -108,7 +108,7 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          if ! [[ "$(cat VERSION)" =~ ^0\.2\.(7|9)$ ]]; then
+          if ! [[ "$(cat VERSION)" =~ ^0\.2\.(7|9|10)$ ]]; then
             echo "MAXIMUS_MIGRATION_EVIDENCE not the migration version; unit tests still ran"
             exit 0
           fi
@@ -142,6 +142,10 @@ jobs:
           git worktree add --detach "$root/old" "$accepted"
           git worktree add --detach "$root/repeat" "$target"
           for name in old repeat; do
+            if test "$name" = old && test "$(cat VERSION)" = 0.2.10; then
+              bash scripts/maximus_snapshot_rebuild.sh "$root/old" "$root/bundle-old"
+              continue
+            fi
             (
               cd "$root/$name"
               echo 'b90734079d068d2ca6fdb636bef9e7acdf294f07592832a552a25bac98847983  package-lock.json' | sha256sum --check
@@ -155,7 +159,7 @@ jobs:
           done
           python3 scripts/maximus_module_migration.py --target "$target" --old-bundle "$root/bundle-old" --new-bundle "$RUNNER_TEMP/maximus-bundle" --repeat-bundle "$root/bundle-repeat" --expected-candidate-sha256 33d87ab13087e8eee0e4c18ecdc2289f7290f166aa4971036edd6086788f3366
           MAXIMUS_BUNDLE_DIR="$root/bundle-old" node --test scripts/maximus_workerd.test.mjs
-          if test "$(cat VERSION)" = 0.2.9; then
+          if [[ "$(cat VERSION)" =~ ^0\.2\.(9|10)$ ]]; then
             python3 scripts/maximus_snapshot_entry.py --prepare "$root/bundle-old" --output "$root/accepted-module.bin"
             test "$(wc -c < "$root/accepted-module.bin")" = 61947
             echo "b1dc907289a86e99d3b366801426d327a9fe8e5c144131e8cf5e6cd697f49d06  $root/accepted-module.bin" | sha256sum --check
