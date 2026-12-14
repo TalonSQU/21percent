@@ -4,6 +4,11 @@
 
 ## Активная цель MAXIMUS-CLOUD-01
 
+### U05 — protected candidate integrated; U06 offline restore candidate
+
+0.2.17 exact main/tag 5e720fc27283dd080376ef5f221c32a3ac80e18e 5/5 PASS; #244 merged 0.2.18 `71a1b7554ca1bb9e69ee1a15e27f44cbbbf224d9`, exact tree 1057f1277e7f73923b504333e782554313398590, candidate 3/3 PASS, 191 Python/29 Node. Owner /start, /help, feed, Mini App PASS after U04; global propagation and PC-off not independently proved. Main CI/tag pending at preparation. Preserve main until U05 actual result. 0.2.19 offline restore contract: verified actual rollback deployment window supplied by future protected caller; same four versions, namespace, one injected POST to staged new UUID, no auto retry or reactivation, storage restore, real delivery or acceptance assertion. Candidate version subject to exact base at integration. HOLD merge until verified U05. #206/#236 unchanged.
+
+
 ### U04 — DONE (deployment readback); U05 protected candidate
 
 U04 exact 0.2.16 `cd98ba9cd87bea6d9be0ab0efbee70a85cf94618`, run 49315668379/jobs 151744919683,151745474294 SUCCESS, activation step 2026-12-14T15:34:27Z–15:37:11Z. Result MIGRATION_ACTIVE_VERIFIED, target 6468cf6c-a3d0-4727-aa57-e5bdb1dcecca, deployment d473c1e2-40e9-49c8-a76b-e9fbdc712336, digest 33d87ab13087e8eee0e4c18ecdc2289f7290f166aa4971036edd6086788f3366, namespace/webhook profile verified. Real delivery/global propagation not verified. #243 merged exact tree 61bb64c124cdf22b268599ecdeb395264d2e0e31 into 0.2.17 `5e720fc27283dd080376ef5f221c32a3ac80e18e`; candidate 3/3 PASS, 188 Python/29 Node. 0.2.18 adds protected U05 first dispatch/owner approval, fixed previous enabled UUID, actual activation provenance, reuse existing production secrets and scoped activation token; no new upload, auto retry, storage restore or reactivation. HOLD until exact 0.2.17 main acceptance and candidate CI. Require actual owner user test after propagation before live rollback. #236 latest owner body hash matches verified draft log; old base requires revalidation, event unchanged. TESSERA feedback IO05/06 supplied separately.
