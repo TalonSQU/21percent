@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import patch
 from maximus_deploy import Refuse, WORKER
 from maximus_activate import DEPLOYMENTS, VERSIONS, APPROVED_URL
+from maximus_version_safety import INITIAL_VERSION
 from maximus_live_stage import PREVIOUS, verify_live_version
 from maximus_live_snapshot import ACCEPTED_VERSION, ACCEPTED_DEPLOYMENT
 from maximus_migration_stage import (BASE_INVENTORY, migration_payload, verify_candidate,
