@@ -2,18 +2,19 @@ import unittest
 from copy import deepcopy
 from maximus_deploy import REPO, Refuse
 from maximus_migration_admission import (VERSION, WORKFLOW, ENVIRONMENT, CONFIRMATION,
+    FAILED_SHA, FAILED_RUN, FAILED_WORKFLOW, FAILED_JOBS, verify_prewrite_refusal,
     SNAPSHOT_SHA, SNAPSHOT_RUN, SNAPSHOT_WORKFLOW, SNAPSHOT_JOBS, TRANSITION_SHA,
     TRANSITION_RUN, TRANSITION_JOB, admit, verify_approval)
 from test_maximus_snapshot_entry import OWNER
 
 HEAD = "a" * 40
 RID = 71
-WID = 81
+WID = FAILED_WORKFLOW
 ENV_ID = 91
 ENV = {"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": REPO, "GITHUB_REF": "refs/heads/main",
        "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_SHA": HEAD, "GITHUB_WORKFLOW_SHA": HEAD,
        "GITHUB_WORKFLOW_REF": REPO + "/.github/workflows/" + WORKFLOW + "@refs/heads/main",
-       "GITHUB_RUN_ATTEMPT": "1", "GITHUB_RUN_NUMBER": "1", "GITHUB_RUN_ID": str(RID),
+       "GITHUB_RUN_ATTEMPT": "1", "GITHUB_RUN_NUMBER": "2", "GITHUB_RUN_ID": str(RID),
        "EXPECTED_SHA": HEAD, "MIGRATION_CONFIRMATION": CONFIRMATION}
 
 
@@ -52,8 +53,8 @@ def fixture():
     runtime.update(event="push", conclusion="success")
     responses = {"": {"owner": OWNER.copy()}, "branches/main": {"commit": {"sha": HEAD}},
         "actions/workflows/" + WORKFLOW: {"id": WID, "state": "active", "path": ".github/workflows/" + WORKFLOW},
-        stage_run: owner_run_fixture(RID, HEAD, WORKFLOW, WID),
-        "actions/workflows/" + str(WID) + "/runs": {"total_count": 1, "workflow_runs": [{"id": RID}]},
+        stage_run: owner_run_fixture(RID, HEAD, WORKFLOW, WID) | {"run_number": 2},
+        "actions/workflows/" + str(WID) + "/runs": {"total_count": 2, "workflow_runs": [{"id": RID}, {"id": FAILED_RUN}]},
         path: {"id": ENV_ID, "name": ENVIRONMENT, "can_admins_bypass": False,
                "deployment_branch_policy": {"protected_branches": False, "custom_branch_policies": True},
                "protection_rules": [{"type": "required_reviewers", "prevent_self_review": False,
@@ -69,11 +70,26 @@ def fixture():
         transition + "/attempts/1/jobs": {"total_count": 1, "jobs": [
             job(TRANSITION_RUN, TRANSITION_SHA, "runtime", TRANSITION_JOB,
                 [step("Rebuild accepted source and repeat exact migration candidate without cloud access", 8)])]},
+        "git/ref/tags/v0.2.13": {"object": {"type": "commit", "sha": FAILED_SHA}},
         "git/ref/tags/v" + VERSION: {"object": {"type": "commit", "sha": HEAD}},
         "git/ref/tags/v0.2.10": {"object": {"type": "commit", "sha": SNAPSHOT_SHA}},
         "git/ref/tags/v0.2.11": {"object": {"type": "commit", "sha": TRANSITION_SHA}}}
+    failed = "actions/runs/" + str(FAILED_RUN)
+    responses[failed] = owner_run_fixture(FAILED_RUN, FAILED_SHA, WORKFLOW, WID, True) | {"run_number": 1, "conclusion": "failure"}
+    names = [("Set up job", "success"),
+        ("Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", "success"),
+        ("Verify exact owner admission before any cloud credentials", "failure"),
+        ("Run actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903", "skipped"),
+        ("Rebuild both exact modules and independently repeat candidate", "skipped"),
+        ("Transfer exact verified bytes only", "skipped"),
+        ("Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", "success"),
+        ("Complete job", "success")]
+    responses[failed + "/attempts/1/jobs"] = {"total_count": 2, "jobs": [
+        job(FAILED_RUN, FAILED_SHA, "rebuild", FAILED_JOBS["rebuild"],
+            [step(name, i*2) | {"conclusion": outcome} for i, (name, outcome) in enumerate(names)]) | {"conclusion": "failure"},
+        job(FAILED_RUN, FAILED_SHA, "stage", FAILED_JOBS["stage"], []) | {"conclusion": "skipped"}]}
     commands = {("rev-parse", "HEAD"): HEAD, ("rev-list", "--first-parent", HEAD):
-                "\n".join((HEAD, TRANSITION_SHA, SNAPSHOT_SHA)),
+                "\n".join((HEAD, FAILED_SHA, TRANSITION_SHA, SNAPSHOT_SHA)),
                 ("show", SNAPSHOT_SHA + ":VERSION"): "0.2.10",
                 ("show", TRANSITION_SHA + ":VERSION"): "0.2.11"}
     return responses, commands
@@ -112,7 +128,7 @@ class MigrationAdmission(unittest.TestCase):
             ("environments/" + ENVIRONMENT, "can_admins_bypass", True),
             ("environments/" + ENVIRONMENT, "protection_rules", []),
             ("environments/" + ENVIRONMENT + "/deployment-branch-policies", "branch_policies", [{"name": "*", "type": "branch"}]),
-            ("actions/workflows/" + str(WID) + "/runs", "total_count", 2),
+            ("actions/workflows/" + str(WID) + "/runs", "total_count", 3),
             ("branches/main", "commit", {"sha": "b"*40}),
             ("git/ref/tags/v" + VERSION, "object", {"type": "commit", "sha": "b"*40})):
             with self.subTest(path=path, key=key), self.assertRaises(Refuse):
@@ -121,6 +137,24 @@ class MigrationAdmission(unittest.TestCase):
             self.invoke(bridge=lambda sha: {"status": "MIGRATION_SOURCE_MATCH", "target_sha": "b"*40})
         with self.assertRaises(Refuse):
             self.invoke(ci=lambda *args: [1, 2, True])
+
+    def test_refuse_prewrite_evidence_changes(self):
+        failed = "actions/runs/" + str(FAILED_RUN)
+        jobs = failed + "/attempts/1/jobs"
+        for key, value in (("run_attempt", 2), ("conclusion", "success"), ("head_sha", HEAD),
+                           ("run_number", 2), ("workflow_id", 99)):
+            with self.subTest(key=key), self.assertRaises(Refuse):
+                self.invoke(mutate=lambda r,c: r[failed].update({key: value}))
+        for index, key, value in ((1, "conclusion", "failure"), (1, "steps", None),
+                                  (0, "run_attempt", 2), (0, "id", 1)):
+            with self.subTest(index=index, key=key), self.assertRaises(Refuse):
+                self.invoke(mutate=lambda r,c: r[jobs]["jobs"][index].update({key: value}))
+        with self.assertRaises(Refuse):
+            self.invoke(mutate=lambda r,c: r[jobs]["jobs"][0]["steps"][2].update(conclusion="success"))
+        with self.assertRaises(Refuse):
+            self.invoke(mutate=lambda r,c: r[jobs]["jobs"][0]["steps"][4].update(conclusion="success"))
+        with self.assertRaises(Refuse):
+            self.invoke(env=ENV | {"GITHUB_RUN_NUMBER": "3"})
 
     def test_refuse_wrong_historical_sha_jobs_or_chronology(self):
         snap = "actions/runs/" + str(SNAPSHOT_RUN)

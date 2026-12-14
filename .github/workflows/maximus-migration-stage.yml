@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       expected_sha:
-        description: Exact accepted main 0.2.13 SHA
+        description: Exact accepted main 0.2.14 SHA
         type: string
         required: true
       confirmation:
@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   rebuild:
-    if: github.repository == 'TalonSQU/21percent' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.run_attempt == 1 && github.run_number == 1
+    if: github.repository == 'TalonSQU/21percent' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.run_attempt == 1 && github.run_number == 2
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -87,7 +87,7 @@ jobs:
 
   stage:
     needs: rebuild
-    if: github.repository == 'TalonSQU/21percent' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.run_attempt == 1 && github.run_number == 1
+    if: github.repository == 'TalonSQU/21percent' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.run_attempt == 1 && github.run_number == 2
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: maximus-migration-stage
