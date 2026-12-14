@@ -4,6 +4,11 @@
 
 ## Активная цель MAXIMUS-CLOUD-01
 
+### U03 — защищённый второй запуск; U04 offline contract
+
+0.2.14 exact main `2bcf3e32b9ba1678e36e633c978f8b610c861a78`, tag + 5/5 CI PASS. Owner run 49279832547 number 2/attempt 1, rebuild 151619477618 PASS (admission, exact module builds, SQLite transition, artifact 16748463302), stage 151619866552 WAIT_OWNER at observation. No stage result yet. Preserve exact main until U03 verified result. Candidate 0.2.15: pure U04 activation contract only, requires separate successful staging provenance and approval, exact old/new module bytes, four versions and old deployment, one injected deployment write, canonical repeated readback, no retries. No CLI, credentials, production workflow, event change or traffic authorization. CI pending. #236 deferred pending migration. TESSERA Repository Workflow pinned 037e9c6231a7d05ba8606fabbf8a9da45930562d applied; no local install.
+
+
 ### U03 — первый запуск отказал до доступа к Cloudflare
 
 Run 49272936223, exact 0.2.13 `68ebf210dc0068c689c992812ef72ccc36bba122`, first attempt: rebuild 151595606874 failed at admission, build/artifact skipped; stage 151595736875 skipped, no steps. Owner screenshot: отсутствовали reviewer и запрет admin bypass. Точная причина не раскрыта журналом. Новый кандидат 0.2.14: только второй dispatch, первая попытка, при точной проверке исторического run/jobs/step evidence, прежнего тега, текущего main/tag/CI и защиты. Старый run не повторять; если второй отказал — STOP/REVIEW, никакого третьего запуска. CI и owner environment acceptance pending. #240 остаётся draft до принятия; публикацию #236 не смешивать. Отсутствие облачной записи подтверждено только для первого run, не утверждать новый live snapshot.
