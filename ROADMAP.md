@@ -279,3 +279,5 @@ TD-PORTAL-001, TD-PORTAL-002 и TD-PORTAL-003: закрыты по резуль�
 0.2.17 — U05 offline rollback contract: reuse four-version verifier, exact successful activation deployment provenance, enabled-only previous version, one injected POST, canonical readback and invalid-update probes. No SQLite restore, no reactivation authorization. HOLD merge until U04 actual result; no event delta.
 
 0.2.18 — U05 protected rollback caller: exact U04 provenance, first owner dispatch and separate approval, same protected production environment and existing scoped token, one POST to prior enabled target, no automatic reactivation. Require exact main/tag/CI and explicit fresh real-user test. U06 and restoration separate.
+
+0.2.19 candidate — U06 isolated restoration after verified U05 rollback: exact successful rollback origin, same enabled namespace, one injected switch to existing new version, independent readback. Future protected caller + separate owner approval + final read-only and real user acceptance required; do not change main before U05 result.
