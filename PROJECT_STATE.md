@@ -4,7 +4,16 @@
 
 ## Активная цель MAXIMUS-CLOUD-01
 
-### U03 — контракт 0.2.12 интегрирован; защищённый сценарий 0.2.13
+### U03 — первый запуск отказал до доступа к Cloudflare
+
+Run 49272936223, exact 0.2.13 `68ebf210dc0068c689c992812ef72ccc36bba122`, first attempt: rebuild 151595606874 failed at admission, build/artifact skipped; stage 151595736875 skipped, no steps. Owner screenshot: отсутствовали reviewer и запрет admin bypass. Точная причина не раскрыта журналом. Новый кандидат 0.2.14: только второй dispatch, первая попытка, при точной проверке исторического run/jobs/step evidence, прежнего тега, текущего main/tag/CI и защиты. Старый run не повторять; если второй отказал — STOP/REVIEW, никакого третьего запуска. CI и owner environment acceptance pending. #240 остаётся draft до принятия; публикацию #236 не смешивать. Отсутствие облачной записи подтверждено только для первого run, не утверждать новый live snapshot.
+
+
+### U03 — сценарий 0.2.13 интегрирован; recovery candidate 0.2.14
+
+#239 merged `68ebf210dc0068c689c992812ef72ccc36bba122`, PR runtime 49264428356/job151566368218 PASS (175 Python/29 Node), quality 49264428353/job151566368561 PASS, 92/92 pixels identical, public 49264428425 PASS. 0.2.12 exact main 5/5 + tag PASS. Exact main 0.2.13 CI pending at preparation. Owner config stage token not yet confirmed. Keep main exact 0.2.13 until U03 result; no dispatch before exact CI/tag and protected environment. 0.2.14 draft implements only pure read-only recovery, two snapshots, exact original inventory and optional new UUID created within independently verified failed step window, digest and bindings, old 100% deployment. No retry or activation authorization; no live CLI. #236 unchanged. TESSERA Repository Workflow rev 037e9c6231a7d05ba8606fabbf8a9da45930562d applied as read-only rules; no CLI rerun or local installation.
+
+### U03 — исторический контракт и защищённый сценарий 0.2.13
 
 #238 merged `94cef07cd0fd25d8046bd89daf833989e7db4f90`, PR runtime 49256225876/job 151538463161 PASS (168 Python/29 Node/workerd), quality 49256225787/job 151538616272 PASS, 92/92 pixels identical, public 49256225808 PASS, 0.2.11 exact main 5/5 + tag PASS. Exact main 0.2.12 runtime 49263398428/public 49263398482/Pages 49263396460 PASS, quality 49263398449/maintenance/tag pending at preparation. Ошибка первоначального диагностического fixture исправлена в #238, контракт не ослаблен.
 

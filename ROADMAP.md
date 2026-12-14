@@ -269,3 +269,5 @@ TD-PORTAL-001, TD-PORTAL-002 и TD-PORTAL-003: закрыты по резуль�
 0.2.12 — U03 pure stage contract for architecture-only digest: exact accepted UUID inheritance, inventory 3→4, one upload callback deploy=false, repeated readback old deployment/namespace/route/webhook/new code, ambiguous result review. Tests only, protected caller and separate recovery still required. #236 verified draft ready, event delta after architecture admission; no auto-publication.
 
 0.2.13 — protected manual U03 candidate: pinned successful U02 and transition provenance, exact owner run and recorded approval, separate environment, independent no-credential rebuild/transfer exact bytes, narrow one-shot upload deploy=false. Require full exact CI/tag and owner setup before any dispatch; separate recovery and activation. #236 publish after source boundary is safely changed; no invented event facts.
+
+0.2.14 — isolated read-only recovery contract, candidate/absence observations, no retry/activation. Draft HOLD until U03 exact 0.2.13 result and full CI. Future protected caller must verify failed owner run and window; no invented failure metadata.
