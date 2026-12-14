@@ -82,6 +82,24 @@ class MigrationTests(unittest.TestCase):
             with self.assertRaises(ScopeError):
                 evidence(TARGET, *dirs, self.command)
 
+    def test_reviewed_digest_required_when_supplied(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            dirs = [Path(tmp)/name for name in ("old", "new", "repeat")]
+            for d, data in zip(dirs, (b"old", b"new", b"new")):
+                d.mkdir()
+                (d/"worker.js").write_bytes(data)
+            with patch("maximus_module_migration.CANDIDATE_DIGEST", hashlib.sha256(b"old").hexdigest()):
+                expected = hashlib.sha256(b"new").hexdigest()
+                self.assertEqual(evidence(TARGET, *dirs, self.command, expected_candidate=expected)
+                                 ["candidate_module_sha256"], expected)
+                for bad in ("0"*64, "", "Z"*64):
+                    with self.subTest(bad=bad), self.assertRaises(ScopeError):
+                        evidence(TARGET, *dirs, self.command, expected_candidate=bad)
+                for d in dirs[1:]:
+                    (d/"worker.js").write_bytes(b"reproducible-but-different")
+                with self.assertRaisesRegex(ScopeError, "REVIEWED_CANDIDATE_DIGEST_MISMATCH"):
+                    evidence(TARGET, *dirs, self.command, expected_candidate=expected)
+
     def test_additional_module_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
