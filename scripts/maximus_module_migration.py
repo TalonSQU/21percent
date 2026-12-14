@@ -46,7 +46,7 @@ def source_bridge(target, command=git):
             "status": "MIGRATION_SOURCE_MATCH", "deployment_authorized": False}
 
 
-def bundle_digest(directory):
+def bundle_measure(directory):
     root = Path(directory)
     require(root.is_dir() and not root.is_symlink(), "BUNDLE_DIRECTORY_REQUIRED")
     # Wrangler emits a single uploadable JS module, plus optional sourcemaps
@@ -59,19 +59,27 @@ def bundle_digest(directory):
     require(all(p == module or p.name in (module.name + ".map", "README.md") for p in entries),
             "BUNDLE_ADDITIONAL_MODULE")
     with module.open("rb") as stream:
-        return module_digest(stream.read(MAX_MODULE_BYTES + 1))
+        data = stream.read(MAX_MODULE_BYTES + 1)
+    return module_digest(data), len(data)
+
+
+def bundle_digest(directory):
+    return bundle_measure(directory)[0]
 
 
 def evidence(target, old_dir, new_dir, repeat_dir, command=git):
     result = source_bridge(target, command)
     roots = [Path(p).resolve() for p in (old_dir, new_dir, repeat_dir)]
     require(len(set(roots)) == 3, "INDEPENDENT_BUILD_DIRECTORIES_REQUIRED")
-    old, new, repeat = (bundle_digest(p) for p in (old_dir, new_dir, repeat_dir))
+    (old, old_bytes), (new, new_bytes), (repeat, repeat_bytes) = (
+        bundle_measure(p) for p in (old_dir, new_dir, repeat_dir))
     require(old == CANDIDATE_DIGEST, "ACCEPTED_BASE_DIGEST_MISMATCH")
     require(new == repeat, "TARGET_NOT_REPRODUCIBLE")
     return {**result, "status": "MIGRATION_OFFLINE_BUILD_EVIDENCE",
             "accepted_module_sha256": old, "candidate_module_sha256": new,
             "candidate_repeat_sha256": repeat, "byte_identical": old == new,
+            "accepted_module_bytes": old_bytes, "candidate_module_bytes": new_bytes,
+            "candidate_repeat_bytes": repeat_bytes,
             "deployment_authorized": False}
 
 

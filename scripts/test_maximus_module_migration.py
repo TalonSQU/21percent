@@ -71,6 +71,8 @@ class MigrationTests(unittest.TestCase):
             with patch("maximus_module_migration.CANDIDATE_DIGEST", hashlib.sha256(b"old").hexdigest()):
                 result = evidence(TARGET, *dirs, self.command)
                 self.assertFalse(result["byte_identical"])
+                self.assertEqual((result["accepted_module_bytes"], result["candidate_module_bytes"],
+                                  result["candidate_repeat_bytes"]), (3, 3, 3))
                 self.assertFalse(result["deployment_authorized"])
                 with self.assertRaises(ScopeError):
                     evidence(TARGET, dirs[0], dirs[1], dirs[1], self.command)
