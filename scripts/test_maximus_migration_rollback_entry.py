@@ -17,7 +17,7 @@ def setup():
     responses, commands, env = activation_fixture()
     path = "actions/runs/" + str(ACTIVATE_RUN)
     responses[path] = owner_run_fixture(ACTIVATE_RUN, ACTIVATE_SHA, ACTIVATE_WORKFLOW,
-                                       ACTIVATE_WORKFLOW_ID, True)
+                                       ACTIVATE_WORKFLOW_ID, True) | {"run_number": 1}
     responses["actions/workflows/" + ACTIVATE_WORKFLOW] = {
         "id": ACTIVATE_WORKFLOW_ID, "state": "active", "path": ".github/workflows/" + ACTIVATE_WORKFLOW}
     responses["actions/workflows/" + str(ACTIVATE_WORKFLOW_ID) + "/runs"] = {
