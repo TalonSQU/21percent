@@ -5,6 +5,7 @@ on:
     paths:
       - scripts/measure_portal.py
       - scripts/test_measure_portal.py
+      - scripts/check_portal_visual.py
       - .github/workflows/signal-nav-profile.yml
   workflow_dispatch:
 
@@ -41,10 +42,14 @@ jobs:
         run: python3 -m unittest discover -s scripts -p test_measure_portal.py -v
       - name: Profile SIGNAL NAV independently of required quality CI
         run: python3 scripts/measure_portal.py --signal-nav-only --out "$RUNNER_TEMP/signal-nav-profile.json"
+      - name: Profile both origins with identical explicit cache freshness
+        run: python3 scripts/measure_portal.py --signal-nav-only --controlled-cache --out "$RUNNER_TEMP/signal-nav-controlled.json"
       - name: Preserve bounded aggregate report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: signal-nav-profile-${{ github.run_id }}
-          path: ${{ runner.temp }}/signal-nav-profile.json
+          path: |
+            ${{ runner.temp }}/signal-nav-profile.json
+            ${{ runner.temp }}/signal-nav-controlled.json
           if-no-files-found: error
           retention-days: 7

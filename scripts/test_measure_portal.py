@@ -273,11 +273,35 @@ class SignalNavProfileTest(unittest.TestCase):
                  patch("measure_portal.shutil.which", return_value="/synthetic/chrome"), \
                  patch("measure_portal.measure", return_value=sample) as measure_mock, redirect_stdout(stream):
                 main()
-            measure_mock.assert_called_once_with("/synthetic/chrome", False, False, signal_nav_only=True)
+            measure_mock.assert_called_once_with("/synthetic/chrome", False, False, signal_nav_only=True, controlled_cache=False)
             self.assertEqual(json.loads(out.read_text()), sample)
             markers = [line.split(" ", 1)[0] for line in stream.getvalue().splitlines()]
             self.assertEqual(markers, ["SIGNAL_NAV_ATTRIBUTION", "SIGNAL_NAV_PHASES",
                                        "SIGNAL_NAV_RENDERER", "SIGNAL_NAV_PROFILE"])
+
+    def test_controlled_cache_requires_focused_mode(self):
+        from measure_portal import main
+        from contextlib import redirect_stderr
+        import io
+        with patch("sys.argv", ["measure_portal.py", "--controlled-cache"]), \
+             patch("measure_portal.measure") as measure_mock, redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as exc:
+                main()
+            self.assertEqual(exc.exception.code, 2)
+            measure_mock.assert_not_called()
+
+    def test_explicit_cache_policy_is_opt_in(self):
+        from check_portal_visual import serve
+        from urllib.request import urlopen
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "index.html").write_bytes(b"synthetic fixture")
+            for controlled in (False, True):
+                with serve(root, controlled_cache=controlled) as url:
+                    with urlopen(url + "index.html", timeout=5) as response:
+                        self.assertEqual(response.read(), b"synthetic fixture")
+                        self.assertEqual(response.headers.get("Cache-Control"),
+                                         "max-age=3600" if controlled else None)
 
     def test_conflicting_flags_refused_before_browser_launch(self):
         from measure_portal import main
