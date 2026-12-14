@@ -4,7 +4,13 @@
 
 ## Активная цель MAXIMUS-CLOUD-01
 
-### U02 — интегрирована 0.2.9; независимая диагностика 0.2.10
+### U02 — 0.2.10 принята; U03/U05 offline test candidate
+
+0.2.10 #235 merged `8feb2f0b22b01021a4f36599bf7335c2f3ff45c8`, exact main quality 49244368673/runtime 49244368674/public 49244368714/Pages 49244366535/maintenance 49245785768 и v0.2.10 PASS. Новый owner U02 49248484859: rebuild 151512316765 PASS, readback 151512585659 WAIT_OWNER на момент подготовки. Не менять main до завершения фактического U02. Владелец создал #236, Club event draft 49248236583 PASS, но поле итога содержит текст-подсказку; требуется содержательный подтверждённый итог, не менять исходную заявку автоматически. Событие пока planned, exact EVENTS blob сохранён.
+
+0.2.11 — единственный кандидат для независимой проверки U03/U05: тест old→new→old использует одно временное SQLite persistence, точные SHA/size двух модулей, mock Telegram, successful/uncertain update IDs, подавление дублей и свежие доставки после каждого перехода. Обычный runtime проверяет actual build и сценарий; evidence ещё требуется. No cloud API/write, schema changes, event delta, secrets. Слияние HOLD до U02 на 0.2.10; если U02 отказал, диагностировать отдельно и не объявлять готовность. TESSERA Repository Workflow rev 4d3de1fa6a5a88040da6ec7b8f8af8a97caaa980 применён как read-only правила очереди/одного integration slot; не заявлять запуск CLI в этой сессии.
+
+### U02 — историческая интеграция 0.2.9 и 0.2.10
 
 #234 merged `ac3a999e2c8936fafd080fd088d2e131adb49c9d`, PR quality 49230159169/runtime 49230159123/public 49230159131 PASS, 92/92 визуальных сравнений без изменений, 164 Python + 28 Node/workerd, historical artifact 61947 Б SHA-256 OK, recovery goal MAXIMUS-CLOUD-01 PASS. 0.2.9 exact main CI/Pages/maintenance/tag PASS. Owner dispatch 49242266768/job 151491424072: MAXIMUS_SNAPSHOT_GATE_PASS (owner/environment/history/CI), rebuild FAIL до npm и до secrets/readback: ошибочный 60-символьный SHA-256 lockfile в live workflow; readback skipped. Исправление необходимо принять на новом exact main 0.2.10, старый run не повторять. Общий historical rebuild shell используется защищённым workflow и обычным offline runtime; неизменный lockfile и digest модуля, все допуски сохранены. Production не прочитан и не изменён.
 
