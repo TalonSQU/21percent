@@ -283,3 +283,5 @@ TD-PORTAL-001, TD-PORTAL-002 и TD-PORTAL-003: закрыты по резуль�
 0.2.19 candidate — U06 isolated restoration after verified U05 rollback: exact successful rollback origin, same enabled namespace, one injected switch to existing new version, independent readback. Future protected caller + separate owner approval + final read-only and real user acceptance required; do not change main before U05 result.
 
 0.2.20 candidate — U06 protected restoration after actual U05: exact rollback run/job/window/approval, previous enabled deployment guard, separate owner attestation of real test after rollback, one switch back to staged new version and canonical readback. Same scoped token, no new upload/retry; separate final acceptance still required. #206/#236 unchanged.
+
+0.2.21 candidate — U06 read-only acceptance contract: independently reviewed three deployment IDs and write windows, >=300s after restoration, repeated exact current state and invalid-update probe, explicit owner Telegram/PC-off and network attestation. Protected caller and actual result still required. No cloud writes. HOLD until verified restoration; #206/#236 unchanged.
