@@ -4,6 +4,11 @@
 
 ## Активная цель MAXIMUS-CLOUD-01
 
+### U04 — WAIT_OWNER; U05 offline candidate
+
+0.2.16 exact main/tag `cd98ba9cd87bea6d9be0ab0efbee70a85cf94618`, 5/5 CI PASS. Owner creating narrowly scoped activation token; no U04 dispatch observed at preparation. Preserve exact main until actual U04 result. Candidate 0.2.17: shared four-version verifier and pure enabled rollback contract, independently supplied successful U04 deployment window, exact old active digest and same namespace, one injected deployment switch, no SQLite restore, retry, automatic reactivation or production workflow. CI pending. #206/#236 unchanged. TESSERA Repository Workflow pin 037e9c6231a7d05ba8606fabbf8a9da45930562d applied.
+
+
 ### U03 — DONE; U04 protected candidate
 
 U03 49279832547/stage 151619866552 SUCCESS, verified version `6468cf6c-a3d0-4727-aa57-e5bdb1dcecca`, module SHA-256 33d87ab13087e8eee0e4c18ecdc2289f7290f166aa4971036edd6086788f3366, former enabled version 15502a1d-c7e8-4917-b1d0-9266d5f080a0 unchanged, namespace/webhook verified. Write step 2026-12-14T12:08:56Z–12:10:42Z. #241 merged 0.2.15 `a4346ad457aeb6baeeec9f19e1612956137377ad`, exact reviewed tree 9c1c4e9f6ac474e516d6d12610f9302846a9ddb0, PR 3/3 PASS 182 Python/29 Node. Main CI pending at preparation. 0.2.16 adds protected U04 workflow, exact stage run/approval/job/chronology/source and new explicit owner approval, one run/attempt, exact target hard-coded, no new upload, no automatic rollback. Reuse existing maximus-production environment, separate from stage/read-only; verify its protection before dispatch. One new scoped account editor + metadata reader token MAXIMUS_ACTIVATE_API_TOKEN; reuse existing CLOUDFLARE_ACCOUNT_ID/MAXIMUS_BOT_TOKEN/TELEGRAM_WEBHOOK_SECRET, never read or replace them. Legacy broad CLOUDFLARE_API_TOKEN not mapped. Rebuild uses independent worktrees, transferred bytes independently checked, no secrets in rebuild. HOLD until accepted 0.2.15 main, exact new CI/tag and owner setup. #236 unchanged. No activation by this PR.
