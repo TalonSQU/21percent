@@ -281,3 +281,5 @@ TD-PORTAL-001, TD-PORTAL-002 и TD-PORTAL-003: закрыты по резуль�
 0.2.18 — U05 protected rollback caller: exact U04 provenance, first owner dispatch and separate approval, same protected production environment and existing scoped token, one POST to prior enabled target, no automatic reactivation. Require exact main/tag/CI and explicit fresh real-user test. U06 and restoration separate.
 
 0.2.19 candidate — U06 isolated restoration after verified U05 rollback: exact successful rollback origin, same enabled namespace, one injected switch to existing new version, independent readback. Future protected caller + separate owner approval + final read-only and real user acceptance required; do not change main before U05 result.
+
+0.2.20 candidate — U06 protected restoration after actual U05: exact rollback run/job/window/approval, previous enabled deployment guard, separate owner attestation of real test after rollback, one switch back to staged new version and canonical readback. Same scoped token, no new upload/retry; separate final acceptance still required. #206/#236 unchanged.
