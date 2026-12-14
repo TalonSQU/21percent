@@ -64,26 +64,30 @@ class MigrationRollbackEntry(unittest.TestCase):
         self.assertTrue(self.invoke())
         path = "actions/runs/" + str(RID) + "/approvals"
         self.assertTrue(self.invoke(lambda r,c,e: r.update({path: []}), approved=False))
-        with self.assertRaises(Refuse):
+        with self.assertRaisesRegex(Refuse, "^MIGRATION_APPROVAL_REQUIRED$"):
             self.invoke(lambda r,c,e: r.update({path: []}))
-        with self.assertRaises(Refuse):
+        with self.assertRaisesRegex(Refuse, "^MIGRATION_ROLLBACK_CONTEXT_REQUIRED$"):
             self.invoke(lambda r,c,e: e.update(OWNER_TEST=""))
-        with self.assertRaises(Refuse):
+        with self.assertRaisesRegex(Refuse, "^MIGRATION_ROLLBACK_PROPAGATION_WINDOW_REQUIRED$"):
             self.invoke(now=stamp(ACTIVATION_WINDOW[1]) + timedelta(seconds=299))
 
     def test_refuse_mutated_activation_and_current_run(self):
+        # A broken baseline must never turn negative cases green.
+        self.assertTrue(self.invoke())
         path = "actions/runs/" + str(ACTIVATE_RUN)
         for key, value in (("run_number", 2), ("run_attempt", 2), ("conclusion", "failure"), ("head_sha", HEAD)):
-            with self.subTest(key=key), self.assertRaises(Refuse):
+            with self.subTest(key=key), self.assertRaisesRegex(Refuse, "^MIGRATION_ROLLBACK_ACTIVATION_RUN_REQUIRED$"):
                 self.invoke(lambda r,c,e: r[path].update({key: value}))
-        for key, value in (("conclusion", "failure"), ("started_at", "2026-12-14T15:34:26Z")):
-            with self.subTest(key=key), self.assertRaises(Refuse):
+        for key, value, reason in (
+                ("conclusion", "failure", "MIGRATION_ORIGIN_STEP_REQUIRED"),
+                ("started_at", "2026-12-14T15:34:26Z", "MIGRATION_ROLLBACK_ACTIVATION_TIME_REQUIRED")):
+            with self.subTest(key=key), self.assertRaisesRegex(Refuse, "^" + reason + "$"):
                 self.invoke(lambda r,c,e: r[path + "/attempts/1/jobs"]["jobs"][1]["steps"][2].update({key: value}))
-        with self.assertRaises(Refuse):
+        with self.assertRaisesRegex(Refuse, "^MIGRATION_APPROVAL_REQUIRED$"):
             self.invoke(lambda r,c,e: r.update({path + "/approvals": []}))
-        with self.assertRaises(Refuse):
+        with self.assertRaisesRegex(Refuse, "^MIGRATION_ROLLBACK_CONTEXT_REQUIRED$"):
             self.invoke(lambda r,c,e: e.update(GITHUB_RUN_NUMBER="2"))
-        with self.assertRaises(Refuse):
+        with self.assertRaisesRegex(Refuse, "^MIGRATION_ENVIRONMENT_REQUIRED$"):
             self.invoke(lambda r,c,e: r["environments/" + ENVIRONMENT].update(can_admins_bypass=True))
 
     def test_fixed_enabled_target_and_previous_deployment(self):
