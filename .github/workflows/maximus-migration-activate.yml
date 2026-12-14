@@ -90,7 +90,7 @@ jobs:
     if: github.repository == 'TalonSQU/21percent' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.run_attempt == 1 && github.run_number == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    environment: maximus-migration-activate
+    environment: maximus-production
     permissions:
       contents: read
       actions: read
@@ -117,8 +117,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_SHA: ${{ inputs.expected_sha }}
           MIGRATION_CONFIRMATION: ${{ inputs.confirmation }}
-          MAXIMUS_ACTIVATE_ACCOUNT_ID: ${{ secrets.MAXIMUS_ACTIVATE_ACCOUNT_ID }}
+          MAXIMUS_ACTIVATE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           MAXIMUS_ACTIVATE_API_TOKEN: ${{ secrets.MAXIMUS_ACTIVATE_API_TOKEN }}
-          MAXIMUS_ACTIVATE_BOT_TOKEN: ${{ secrets.MAXIMUS_ACTIVATE_BOT_TOKEN }}
-          MAXIMUS_ACTIVATE_WEBHOOK_SECRET: ${{ secrets.MAXIMUS_ACTIVATE_WEBHOOK_SECRET }}
+          MAXIMUS_ACTIVATE_BOT_TOKEN: ${{ secrets.MAXIMUS_BOT_TOKEN }}
+          MAXIMUS_ACTIVATE_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
         run: python3 scripts/maximus_migration_activation_entry.py --artifact "$RUNNER_TEMP/maximus-stage-artifact"

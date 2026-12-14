@@ -23,7 +23,7 @@ from repository_maintenance import api, git
 
 VERSION = "0.2.16"
 WORKFLOW = "maximus-migration-activate.yml"
-ENVIRONMENT = "maximus-migration-activate"
+ENVIRONMENT = "maximus-production"
 CONFIRMATION = "ACTIVATE_MAXIMUS_MIGRATION_ONCE"
 STAGE_SHA = "2bcf3e32b9ba1678e36e633c978f8b610c861a78"
 STAGE_RUN = 49279832547
