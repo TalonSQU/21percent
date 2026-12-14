@@ -2,7 +2,13 @@
 
 Актуализация: 14.12.2026. Источник фактов — GitHub refs, CI и решения владельца; этот файл только рабочий указатель.
 
-## MAXIMUS U01 — кандидат 0.2.7
+## MAXIMUS U02 — кандидат 0.2.8
+
+0.2.7 #232 merged `4cd354240f5e25ccc1d8d56761b6f8cc623b6c76`, candidate quality/runtime/public PASS (92/92 визуальных сравнений без изменений), exact main runtime 49225812113/job 151437826611, public 49225812104 и Pages 49225810938 PASS; quality 49225812224 и maintenance/tag ещё не подтверждены на момент подготовки. Exact main повторил reviewed digest 0.2.6 при Node 22.24.0. Владелец подтвердил первичный чистый checkout 0.2.7, архив старых данных сохранён. Локальную копию обновлять fast-forward после принятия новых версий.
+
+U02: создан изолированный контракт двух read-only снимков принятой enabled-версии 0.2.0. Исторические stage/activation/acceptance run IDs закреплены и повторно сверяются с owner metadata; проверяются module digest, exact inventory, namespace, runtime, route, зарегистрированный Telegram profile и canonical list/detail/list 100% deployment до и после. Не выводятся секреты, сырые API результаты, namespace ID и очередь. CI без внешних вызовов. Это реализация чистого контракта, не production readback: защищённый GET-only/Telegram read-only transport и exact main/tag/CI admission ещё требуется интегрировать отдельным шагом; U02 IN_PROGRESS. No upload/activation/rollback, #206 owner outcome WAITING, semantic event provenance остаётся отдельным обязательным допуском.
+
+## MAXIMUS U01 — исторический кандидат 0.2.7
 
 0.2.6 #231 интегрирована: exact main `9f073f9238e5ea1c7eaf4226eeeccc1ae297ae8f`, тег v0.2.6, quality 49222288309/runtime 49222288307/public 49222288347/Pages 49222286740/maintenance 49223365506 PASS; 92/92 визуальных сравнений кандидата без различий. Main runtime job 151426461987: 61947→48371 Б, old digest `b1dc907289a86e99d3b366801426d327a9fe8e5c144131e8cf5e6cd697f49d06`, новый и повтор `33d87ab13087e8eee0e4c18ecdc2289f7290f166aa4971036edd6086788f3366`; deployment_authorized=false. U01 архитектурное доказательство подтверждено, но semantic event provenance и допуск production остаются открытыми.
 
