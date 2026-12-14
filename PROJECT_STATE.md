@@ -4,7 +4,13 @@
 
 ## Активная цель MAXIMUS-CLOUD-01
 
-### U02 — DONE; U03 — offline stage contract candidate 0.2.12
+### U03 — контракт 0.2.12 интегрирован; защищённый сценарий 0.2.13
+
+#238 merged `94cef07cd0fd25d8046bd89daf833989e7db4f90`, PR runtime 49256225876/job 151538463161 PASS (168 Python/29 Node/workerd), quality 49256225787/job 151538616272 PASS, 92/92 pixels identical, public 49256225808 PASS, 0.2.11 exact main 5/5 + tag PASS. Exact main 0.2.12 runtime 49263398428/public 49263398482/Pages 49263396460 PASS, quality 49263398449/maintenance/tag pending at preparation. Ошибка первоначального диагностического fixture исправлена в #238, контракт не ослаблен.
+
+0.2.13 — отдельный manual-only U03 workflow с проверкой pinned U02 двух jobs и pinned exact main 0.2.11 runtime transition, first-parent lineage, source bridge, exact current main/tag/CI. Independent rebuild (old/current/repeat), same old→new→old SQLite test and transfer only exact two modules. Protected environment maximus-migration-stage с owner reviewer, main only, no bypass, подтверждение через approvals REST API, один run/attempt, production concurrency, one POST deploy=false, restricted read paths, no activation. CI pending. Нужна отдельная настройка владельцем environment/token только после ревью; не менять maximus-readonly. При любом отказе после записи не rerun, recovery отдельный. #236 проверен, публикация отложена из-за exact EVENTS bridge; не закрывать. TESSERA Repository Workflow rev 037e9c6231a7d05ba8606fabbf8a9da45930562d применён как правила, без установки на ПК.
+
+### U02 — историческая приёмка и U03 контракт 0.2.12
 
 U02 exact main 0.2.10 `8feb2f0b22b01021a4f36599bf7335c2f3ff45c8`, owner run 49248484859/readback 151512585659 PASS, `ACCEPTED_LIVE_SNAPSHOT_VERIFIED` 14.12 09:28:05 UTC: active 15502a1d-c7e8-4917-b1d0-9266d5f080a0, deployment c2af6988-606d-4771-9543-e486609a341b, 100%, historical digest b1dc9072…, namespace/webhook profile verified, write_attempted=false, database_contents_verified=false, real_delivery_verified=false, deployment_authorized=false. #237 merged 0.2.11 `0c2c45f6401831cd6995f9d8456d791d26b42921`, PR runtime 49250190012/job 151518010980, quality 49250189907/job 151518010922, public 49250189705 PASS; 164 Python/29 Node/workerd, 92/92 pixels identical, offline transition [2,4,5], 0 duplicates/unexpected outbound. Exact main runtime 49255129443/public 49255129479/Pages 49255127018 PASS, quality 49255129444/maintenance/tag pending at preparation.
 
