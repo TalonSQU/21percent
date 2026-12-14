@@ -130,11 +130,11 @@ def verify_prewrite_refusal(owner, request=api):
     return True
 
 
-def verify_environment(owner, request=api):
-    path = "environments/" + ENVIRONMENT
+def verify_environment(owner, request=api, *, environment=ENVIRONMENT):
+    path = "environments/" + environment
     profile = request(path)
     ident = profile.get("id")
-    require(type(ident) is int and ident > 0 and profile.get("name") == ENVIRONMENT
+    require(type(ident) is int and ident > 0 and profile.get("name") == environment
             and profile.get("deployment_branch_policy") ==
                 {"protected_branches": False, "custom_branch_policies": True}
             and profile.get("can_admins_bypass", False) is False,
@@ -159,7 +159,7 @@ def verify_environment(owner, request=api):
     return ident
 
 
-def verify_approval(run_id, owner, environment_id, request=api):
+def verify_approval(run_id, owner, environment_id, request=api, *, environment=ENVIRONMENT):
     # This endpoint reports a recorded owner review, not merely configured reviewers.
     rows = request("actions/runs/" + str(run_id) + "/approvals")
     require(isinstance(rows, list) and len(rows) == 1, "MIGRATION_APPROVAL_REQUIRED")
@@ -168,7 +168,7 @@ def verify_approval(run_id, owner, environment_id, request=api):
     require(row.get("state") == "approved" and all((row.get("user") or {}).get(k) == owner.get(k)
             for k in ("id", "login")) and isinstance(environments, list) and len(environments) == 1
             and environments[0].get("id") == environment_id
-            and environments[0].get("name") == ENVIRONMENT, "MIGRATION_APPROVAL_REQUIRED")
+            and environments[0].get("name") == environment, "MIGRATION_APPROVAL_REQUIRED")
     return True
 
 
