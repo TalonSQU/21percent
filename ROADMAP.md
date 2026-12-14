@@ -270,4 +270,6 @@ TD-PORTAL-001, TD-PORTAL-002 и TD-PORTAL-003: закрыты по резуль�
 
 0.2.13 — protected manual U03 candidate: pinned successful U02 and transition provenance, exact owner run and recorded approval, separate environment, independent no-credential rebuild/transfer exact bytes, narrow one-shot upload deploy=false. Require full exact CI/tag and owner setup before any dispatch; separate recovery and activation. #236 publish after source boundary is safely changed; no invented event facts.
 
-0.2.14 — isolated read-only recovery contract, candidate/absence observations, no retry/activation. Draft HOLD until U03 exact 0.2.13 result and full CI. Future protected caller must verify failed owner run and window; no invented failure metadata.
+0.2.14 — isolated read-only recovery contract, candidate/absence observations, no retry/activation. First U03 0.2.13 failed before cloud job; 0.2.14 integrated with exact second-dispatch admission. Future protected caller must verify failed owner run and window; no invented failure metadata.
+
+0.2.15 — U04 offline contract: exact successful stage window and candidate, 4-item inventory, accepted enabled deployment, one injected POST, repeated readback, no retry. HOLD merge until U03 result; future protected caller must verify actual stage run and owner approval. No event delta.
