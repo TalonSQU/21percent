@@ -4,7 +4,13 @@
 
 ## Активная цель MAXIMUS-CLOUD-01
 
-### U02 — 0.2.10 принята; U03/U05 offline test candidate
+### U02 — DONE; U03 — offline stage contract candidate 0.2.12
+
+U02 exact main 0.2.10 `8feb2f0b22b01021a4f36599bf7335c2f3ff45c8`, owner run 49248484859/readback 151512585659 PASS, `ACCEPTED_LIVE_SNAPSHOT_VERIFIED` 14.12 09:28:05 UTC: active 15502a1d-c7e8-4917-b1d0-9266d5f080a0, deployment c2af6988-606d-4771-9543-e486609a341b, 100%, historical digest b1dc9072…, namespace/webhook profile verified, write_attempted=false, database_contents_verified=false, real_delivery_verified=false, deployment_authorized=false. #237 merged 0.2.11 `0c2c45f6401831cd6995f9d8456d791d26b42921`, PR runtime 49250190012/job 151518010980, quality 49250189907/job 151518010922, public 49250189705 PASS; 164 Python/29 Node/workerd, 92/92 pixels identical, offline transition [2,4,5], 0 duplicates/unexpected outbound. Exact main runtime 49255129443/public 49255129479/Pages 49255127018 PASS, quality 49255129444/maintenance/tag pending at preparation.
+
+0.2.12 — pure injected U03 contract: exact accepted/new digest and sizes, historic provenance and current inventory, exact active deployment, inherited bindings from current accepted UUID, single create deploy=false, 3→4, verify twice, fail closed after uncertainty. Separate future protected caller must verify exact main/tag/CI, source bridge, U02 run, transition evidence, separate owner approval and serialization; no production CLI or transport added. Event #236 corrected owner body, draft 49254653707 artifact 16734583258 downloaded and ZIP SHA-256 ef3ec42f4fe5c5d6f8fd0e93378e400e64ef01d412595e2f1ada9f1a17e85c34 verified, draft.json status held. Event source not modified: keep architecture-only bridge exact, separate subsequent event delta admission. #206 remains IN_PROGRESS. No new secrets or production writes.
+
+### U02 — historical snapshot and offline test candidate 0.2.11
 
 0.2.10 #235 merged `8feb2f0b22b01021a4f36599bf7335c2f3ff45c8`, exact main quality 49244368673/runtime 49244368674/public 49244368714/Pages 49244366535/maintenance 49245785768 и v0.2.10 PASS. Новый owner U02 49248484859: rebuild 151512316765 PASS, readback 151512585659 WAIT_OWNER на момент подготовки. Не менять main до завершения фактического U02. Владелец создал #236, Club event draft 49248236583 PASS, но поле итога содержит текст-подсказку; требуется содержательный подтверждённый итог, не менять исходную заявку автоматически. Событие пока planned, exact EVENTS blob сохранён.
 

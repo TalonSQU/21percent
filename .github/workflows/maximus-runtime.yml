@@ -96,6 +96,8 @@ jobs:
         run: python3 -m unittest discover -s scripts -p test_maximus_live_snapshot.py -v
       - name: Test protected read-only snapshot entry without external calls
         run: python3 -m unittest discover -s scripts -p test_maximus_snapshot_entry.py -v
+      - name: Test architecture-only migration staging contract without external calls
+        run: python3 -m unittest discover -s scripts -p test_maximus_migration_stage.py -v
       - name: Test release bundle equivalence gate
         run: python3 -m unittest discover -s scripts -p test_maximus_release_bundle.py -v
       - name: Test production bundle on workerd with mocked Telegram
@@ -108,7 +110,7 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          if ! [[ "$(cat VERSION)" =~ ^0\.2\.(7|9|10|11)$ ]]; then
+          if ! [[ "$(cat VERSION)" =~ ^0\.2\.(7|9|10|11|12)$ ]]; then
             echo "MAXIMUS_MIGRATION_EVIDENCE not the migration version; unit tests still ran"
             exit 0
           fi
@@ -142,7 +144,7 @@ jobs:
           git worktree add --detach "$root/old" "$accepted"
           git worktree add --detach "$root/repeat" "$target"
           for name in old repeat; do
-            if test "$name" = old && [[ "$(cat VERSION)" =~ ^0\.2\.(10|11)$ ]]; then
+            if test "$name" = old && [[ "$(cat VERSION)" =~ ^0\.2\.(10|11|12)$ ]]; then
               bash scripts/maximus_snapshot_rebuild.sh "$root/old" "$root/bundle-old"
               continue
             fi
@@ -159,10 +161,10 @@ jobs:
           done
           python3 scripts/maximus_module_migration.py --target "$target" --old-bundle "$root/bundle-old" --new-bundle "$RUNNER_TEMP/maximus-bundle" --repeat-bundle "$root/bundle-repeat" --expected-candidate-sha256 33d87ab13087e8eee0e4c18ecdc2289f7290f166aa4971036edd6086788f3366
           MAXIMUS_BUNDLE_DIR="$root/bundle-old" node --test scripts/maximus_workerd.test.mjs
-          if test "$(cat VERSION)" = 0.2.11; then
+          if [[ "$(cat VERSION)" =~ ^0\.2\.(11|12)$ ]]; then
             MAXIMUS_OLD_BUNDLE_DIR="$root/bundle-old" MAXIMUS_NEW_BUNDLE_DIR="$RUNNER_TEMP/maximus-bundle" node --test scripts/maximus_ledger_transition.test.mjs
           fi
-          if [[ "$(cat VERSION)" =~ ^0\.2\.(9|10|11)$ ]]; then
+          if [[ "$(cat VERSION)" =~ ^0\.2\.(9|10|11|12)$ ]]; then
             python3 scripts/maximus_snapshot_entry.py --prepare "$root/bundle-old" --output "$root/accepted-module.bin"
             test "$(wc -c < "$root/accepted-module.bin")" = 61947
             echo "b1dc907289a86e99d3b366801426d327a9fe8e5c144131e8cf5e6cd697f49d06  $root/accepted-module.bin" | sha256sum --check
