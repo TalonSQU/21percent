@@ -108,7 +108,8 @@ class SnapshotEntry(unittest.TestCase):
             source.write_bytes(data)
             output = root / "accepted-module.bin"
             with patch("maximus_snapshot_entry.ACCEPTED_BYTES", len(data)), \
-                 patch("maximus_snapshot_entry.CANDIDATE_DIGEST", hashlib.sha256(data).hexdigest()):
+                 patch("maximus_snapshot_entry.CANDIDATE_DIGEST", hashlib.sha256(data).hexdigest()), \
+                 patch("maximus_live_entry.CANDIDATE_DIGEST", hashlib.sha256(data).hexdigest()):
                 prepare(bundle, output)
                 self.assertEqual(read_module(output), data)
                 with self.assertRaises(FileExistsError):
