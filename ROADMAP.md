@@ -251,3 +251,5 @@ TD-PORTAL-001, TD-PORTAL-002 и TD-PORTAL-003: закрыты по резуль�
 0.1.6 — SIGNAL-S2 #119: по явному решению владельца перенести утверждённую композицию на корневую страницу, раньше отдельного этапа S4. Общая сцена, вводный блок и быстрые переходы; сохранить прямые якоря, лекции, Mini App, прежние страницы. Проверить обе темы, реальные переходы, no-JS, визуал первого экрана и новый объём главной. S3–S5 не завершены и не запускаются отдельно.
 
 - MAXIMUS U01 architectural transition (0.2.4 candidate): independent schedule module and lecture registry; exact CI and bundle migration review pending. No production authorization.
+
+0.2.6 — MAXIMUS U01 #211: перенос изолированной диагностики #230 на 0.2.5; точная привязка PR head tree/main SHA, старый и повторный dry-run, workerd, неизменность runtime/storage/event inputs, освобождение worktree. Критерии: exact CI/Pages/public/maintenance/tag и отдельное принятие нового digest; production не разрешён. U02–U06 и semantic event provenance остаются открытыми.

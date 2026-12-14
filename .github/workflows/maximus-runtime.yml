@@ -96,5 +96,60 @@ jobs:
         run: python3 -m unittest discover -s scripts -p test_maximus_release_bundle.py -v
       - name: Test production bundle on workerd with mocked Telegram
         run: MAXIMUS_BUNDLE_DIR="$RUNNER_TEMP/maximus-bundle" node --test scripts/maximus_workerd.test.mjs
+      - name: Test offline migration evidence
+        run: python3 -m unittest discover -s scripts -p test_maximus_module_migration.py -v
+      - name: Rebuild accepted source and repeat exact migration candidate without cloud access
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if test "$(cat VERSION)" != 0.2.6; then
+            echo "MAXIMUS_MIGRATION_EVIDENCE not the migration version; unit tests still ran"
+            exit 0
+          fi
+          accepted=f7ae11f0a916d169c7cacb85ae5fd2d8d8dcdfe7
+          target="$(git rev-parse HEAD)"
+          if test "$GITHUB_EVENT_NAME" = pull_request; then
+            [[ "$PR_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+            test "$(git rev-parse "$PR_HEAD_SHA^{tree}")" = "$(git rev-parse HEAD^{tree})"
+            target="$PR_HEAD_SHA"
+          else
+            test "$GITHUB_REF" = refs/heads/main
+            test "$target" = "$GITHUB_SHA"
+          fi
+          echo "MAXIMUS_MIGRATION_TREE target=$target tree=$(git rev-parse "$target^{tree}") checkout=$(git rev-parse HEAD)"
+          root="$(mktemp -d "$RUNNER_TEMP/maximus-migration.XXXXXX")"
+          cleanup() {
+            local result=$?
+            trap - EXIT
+            set +e
+            local failed=0
+            for name in old repeat; do
+              if test -d "$root/$name"; then
+                git worktree remove --force "$root/$name" || failed=1
+              fi
+            done
+            if test "$failed" = 0; then rm -rf -- "$root" || failed=1; fi
+            if test "$result" != 0; then exit "$result"; fi
+            exit "$failed"
+          }
+          trap cleanup EXIT
+          git worktree add --detach "$root/old" "$accepted"
+          git worktree add --detach "$root/repeat" "$target"
+          for name in old repeat; do
+            (
+              cd "$root/$name"
+              echo 'b90734079d068d2ca6fdb636bef9e7acdf294f07592832a552a25bac98847983  package-lock.json' | sha256sum --check
+              start=$SECONDS
+              npm ci --no-audit --no-fund
+              echo "MAXIMUS_MIGRATION_TIMING $name install_seconds=$((SECONDS-start))"
+              start=$SECONDS
+              ./node_modules/.bin/wrangler deploy --dry-run --outdir "$root/bundle-$name"
+              echo "MAXIMUS_MIGRATION_TIMING $name bundle_seconds=$((SECONDS-start))"
+            )
+          done
+          python3 scripts/maximus_module_migration.py --target "$target" --old-bundle "$root/bundle-old" --new-bundle "$RUNNER_TEMP/maximus-bundle" --repeat-bundle "$root/bundle-repeat"
+          MAXIMUS_BUNDLE_DIR="$root/bundle-old" node --test scripts/maximus_workerd.test.mjs
       - name: Verify release bundle equals reviewed module
         run: python3 scripts/maximus_release_bundle.py --bundle-dir "$RUNNER_TEMP/maximus-bundle"
