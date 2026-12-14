@@ -19,8 +19,9 @@ from maximus_deployment_confirmation import latest_row, identity, confirm_deploy
 from maximus_stage_recovery import stamp
 
 
-def activate_migration_once(read, create, telegram, probe, admit, target,
-                            accepted_bytes, data, stage_window, *, provenance=reviewed_windows):
+def verified_snapshot(read, telegram, admit, target, accepted_bytes, data,
+                      stage_window, provenance):
+    """Build the shared read-only four-version and namespace verifier."""
     require(admit() is True, "MIGRATION_ACTIVATION_ADMISSION_REQUIRED")
     target = version_id(target)
     require(target not in BASE_INVENTORY, "MIGRATION_ACTIVATION_TARGET_REQUIRED")
@@ -32,7 +33,6 @@ def activate_migration_once(read, create, telegram, probe, admit, target,
     start, end = map(stamp, stage_window)
     staged, active = provenance()
     require(active[1] < start <= end, "MIGRATION_ACTIVATION_WINDOW_REQUIRED")
-    old_window = tuple(value.isoformat() for value in active)
 
     def version(uid):
         value = read(VERSIONS + uid + "?include=modules").get("result")
@@ -64,6 +64,14 @@ def activate_migration_once(read, create, telegram, probe, admit, target,
                 and admit() is True, "MIGRATION_ACTIVATION_STATE_CHANGED")
         return observed, namespace
 
+    return snapshot, active, end
+
+
+def activate_migration_once(read, create, telegram, probe, admit, target,
+                            accepted_bytes, data, stage_window, *, provenance=reviewed_windows):
+    snapshot, active, end = verified_snapshot(read, telegram, admit, target,
+        accepted_bytes, data, stage_window, provenance)
+    old_window = tuple(value.isoformat() for value in active)
     before = snapshot(ACCEPTED_DEPLOYMENT, ACCEPTED_VERSION, old_window)
     verify_probe(probe)
     require(snapshot(ACCEPTED_DEPLOYMENT, ACCEPTED_VERSION, old_window) == before,

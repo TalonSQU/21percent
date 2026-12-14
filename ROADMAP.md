@@ -275,3 +275,5 @@ TD-PORTAL-001, TD-PORTAL-002 и TD-PORTAL-003: закрыты по резуль�
 0.2.15 — U04 offline contract: exact successful stage window and candidate, 4-item inventory, accepted enabled deployment, one injected POST, repeated readback, no retry. HOLD merge until U03 result; future protected caller must verify actual stage run and owner approval. No event delta.
 
 0.2.16 — U04 protected caller: pinned U03 successful job + owner approval + exact staged UUID, own first manual dispatch/approval in existing protected maximus-production, reuse three existing secrets plus new scoped token, reproducible artifact, scoped transport with old deployment guard. Require accepted 0.2.15 and exact 0.2.16 CI/tag; owner setup. U05/U06 separate. No event delta.
+
+0.2.17 — U05 offline rollback contract: reuse four-version verifier, exact successful activation deployment provenance, enabled-only previous version, one injected POST, canonical readback and invalid-update probes. No SQLite restore, no reactivation authorization. HOLD merge until U04 actual result; no event delta.
