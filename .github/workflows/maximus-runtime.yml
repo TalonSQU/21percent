@@ -94,6 +94,8 @@ jobs:
         run: python3 -m unittest discover -s scripts -p test_maximus_live_stage.py -v
       - name: Test read-only accepted live snapshot without external calls
         run: python3 -m unittest discover -s scripts -p test_maximus_live_snapshot.py -v
+      - name: Test protected read-only snapshot entry without external calls
+        run: python3 -m unittest discover -s scripts -p test_maximus_snapshot_entry.py -v
       - name: Test release bundle equivalence gate
         run: python3 -m unittest discover -s scripts -p test_maximus_release_bundle.py -v
       - name: Test production bundle on workerd with mocked Telegram
