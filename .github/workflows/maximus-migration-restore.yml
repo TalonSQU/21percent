@@ -1,0 +1,132 @@
+name: MAXIMUS architecture migration restore
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact accepted main 0.2.20 SHA
+        type: string
+        required: true
+      confirmation:
+        description: RESTORE_MAXIMUS_MIGRATION_ONCE
+        type: string
+        required: true
+
+      owner_test:
+        description: ROLLED_BACK_START_HELP_FEED_MINIAPP_PASS (only after real test)
+        type: string
+        required: true
+
+permissions: {}
+concurrency:
+  group: maximus-production
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    if: github.repository == 'TalonSQU/21percent' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.run_attempt == 1 && github.run_number == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify exact owner admission before any cloud credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          MIGRATION_CONFIRMATION: ${{ inputs.confirmation }}
+          OWNER_TEST: ${{ inputs.owner_test }}
+        run: python3 scripts/maximus_migration_restore_entry.py --gate
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: '22.24.0'
+          package-manager-cache: false
+      - name: Rebuild both exact modules and independently repeat candidate
+        run: |
+          set -euo pipefail
+          test "$(node --version)" = v22.24.0
+          test "$(npm --version)" = 10.9.9
+          root="$(mktemp -d "$RUNNER_TEMP/maximus-stage.XXXXXX")"
+          cleanup() {
+            local rc=$?
+            trap - EXIT
+            set +e
+            local failed=0
+            for name in old repeat; do
+              if test -d "$root/$name"; then git worktree remove --force "$root/$name" || failed=1; fi
+            done
+            if test "$failed" = 0; then rm -rf -- "$root" || failed=1; fi
+            if test "$rc" != 0; then exit "$rc"; fi
+            exit "$failed"
+          }
+          trap cleanup EXIT
+          git worktree add --detach "$root/old" f7ae11f0a916d169c7cacb85ae5fd2d8d8dcdfe7
+          git worktree add --detach "$root/repeat" "$GITHUB_SHA"
+          bash scripts/maximus_snapshot_rebuild.sh "$root/old" "$root/bundle-old"
+          for name in current repeat; do
+            source="$GITHUB_WORKSPACE"
+            if test "$name" = repeat; then source="$root/repeat"; fi
+            (
+              cd "$source"
+              echo 'b90734079d068d2ca6fdb636bef9e7acdf294f07592832a552a25bac98847983  package-lock.json' | sha256sum --check --strict
+              npm ci --no-audit --no-fund
+              ./node_modules/.bin/wrangler deploy --dry-run --outdir "$root/bundle-$name"
+            )
+          done
+          MAXIMUS_OLD_BUNDLE_DIR="$root/bundle-old" MAXIMUS_NEW_BUNDLE_DIR="$root/bundle-current" node --test scripts/maximus_ledger_transition.test.mjs
+          python3 scripts/maximus_migration_entry.py --prepare --target "$GITHUB_SHA" --old-bundle "$root/bundle-old" --new-bundle "$root/bundle-current" --repeat-bundle "$root/bundle-repeat" --output "$RUNNER_TEMP/maximus-stage-artifact"
+      - name: Transfer exact verified bytes only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: maximus-migration-modules
+          path: ${{ runner.temp }}/maximus-stage-artifact/
+          if-no-files-found: error
+          retention-days: 1
+
+  restore:
+    needs: rebuild
+    if: github.repository == 'TalonSQU/21percent' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.run_attempt == 1 && github.run_number == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: maximus-production
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Download exact run artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: maximus-migration-modules
+          path: ${{ runner.temp }}/maximus-stage-artifact
+          digest-mismatch: error
+      - name: Verify recorded owner approval before cloud credentials
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          MIGRATION_CONFIRMATION: ${{ inputs.confirmation }}
+          OWNER_TEST: ${{ inputs.owner_test }}
+        run: python3 scripts/maximus_migration_restore_entry.py --approved-gate
+      - name: Restore exact staged architecture once after verified rollback
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          MIGRATION_CONFIRMATION: ${{ inputs.confirmation }}
+          OWNER_TEST: ${{ inputs.owner_test }}
+          MAXIMUS_ACTIVATE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MAXIMUS_ACTIVATE_API_TOKEN: ${{ secrets.MAXIMUS_ACTIVATE_API_TOKEN }}
+          MAXIMUS_ACTIVATE_BOT_TOKEN: ${{ secrets.MAXIMUS_BOT_TOKEN }}
+          MAXIMUS_ACTIVATE_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+        run: python3 scripts/maximus_migration_restore_entry.py --artifact "$RUNNER_TEMP/maximus-stage-artifact"
