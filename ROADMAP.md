@@ -285,3 +285,5 @@ TD-PORTAL-001, TD-PORTAL-002 и TD-PORTAL-003: закрыты по резуль�
 0.2.20 candidate — U06 protected restoration after actual U05: exact rollback run/job/window/approval, previous enabled deployment guard, separate owner attestation of real test after rollback, one switch back to staged new version and canonical readback. Same scoped token, no new upload/retry; separate final acceptance still required. #206/#236 unchanged.
 
 0.2.21 candidate — U06 read-only acceptance contract: independently reviewed three deployment IDs and write windows, >=300s after restoration, repeated exact current state and invalid-update probe, explicit owner Telegram/PC-off and network attestation. Protected caller and actual result still required. No cloud writes. HOLD until verified restoration; #206/#236 unchanged.
+
+0.2.22 — #211: защищённая итоговая read-only приёмка U06, фактическое происхождение возврата, отдельный owner review, повторная сборка и сравнение точных байтов, read-only Cloudflare/Telegram, безопасная проба некорректного запроса, реальная приёмка при выключенном ПК и статус доступа из РФ. Не закрывать #211 до фактического подтверждения; #236/#248 отдельно после него.
