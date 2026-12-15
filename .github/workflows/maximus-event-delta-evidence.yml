@@ -1,0 +1,117 @@
+# Temporary offline evidence for #251. Remove before merge.
+name: MAXIMUS actual event delta build evidence
+on:
+  pull_request:
+    types: [opened, synchronize]
+    branches: [main]
+permissions: {}
+jobs:
+  rebuild:
+    if: github.repository == 'TalonSQU/21percent' && github.event.pull_request.number == 251 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/maximus-event-delta' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      TOOL_SHA: ${{ github.event.pull_request.head.sha }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903
+        with:
+          node-version: '22.24.0'
+          package-manager-cache: false
+      - name: Fetch exact reviewed publication artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          repository: TalonSQU/21percent
+          run-id: 49546373921
+          artifact-ids: '16881898005'
+          skip-decompress: true
+          digest-mismatch: error
+          path: ${{ runner.temp }}/outcome-candidate
+      - name: Verify artifact and rebuild baseline plus two independent candidates
+        run: |
+          set -euo pipefail
+          test "$BASE_SHA" = 936e6371ff8f67a1c667952d210562636115b0cb
+          test "$(git rev-parse HEAD)" = "$TOOL_SHA"
+          test "$(node --version)" = v22.24.0
+          test "$(npm --version)" = 10.9.9
+          root="$(mktemp -d "$RUNNER_TEMP/maximus-delta.XXXXXX")"
+          cleanup() {
+            local rc=$?
+            trap - EXIT
+            set +e
+            local failed=0
+            for name in old new repeat; do
+              if test -d "$root/$name"; then git worktree remove --force "$root/$name" || failed=1; fi
+            done
+            if test "$failed" = 0; then rm -rf -- "$root" || failed=1; fi
+            if test "$rc" != 0; then exit "$rc"; fi
+            exit "$failed"
+          }
+          trap cleanup EXIT
+          export DELTA_ROOT="$root"
+          python3 - <<'PY'
+          import hashlib, io, json, os, zipfile
+          from pathlib import Path
+          files = list((Path(os.environ["RUNNER_TEMP"]) / "outcome-candidate").rglob("*"))
+          files = [p for p in files if p.is_file()]
+          assert len(files) == 1 and not files[0].is_symlink()
+          data = files[0].read_bytes()
+          assert len(data) == 21945
+          assert hashlib.sha256(data).hexdigest() == "1f54f47d0ece571036844d1904adbea578df48fdcfd01b64180c599067a4f6e7"
+          with zipfile.ZipFile(io.BytesIO(data)) as z:
+              assert z.namelist() == ["outcome-candidate.json"]
+              assert z.infolist()[0].file_size < 5000000
+              obj = json.loads(z.read("outcome-candidate.json"))
+          assert obj["status"] == "OUTCOME_CANDIDATE_PREPARED"
+          assert obj["publication_authorized"] is False and obj["deployment_authorized"] is False
+          assert obj["publication"]["baseSha"] == os.environ["BASE_SHA"]
+          registry = obj["registryText"].encode("utf-8")
+          assert len(registry) == 2665
+          assert hashlib.sha256(registry).hexdigest() == "428ba4219c92076d6c4c640831e97727410dcf0aad75009dbbca2ac1fba65b5c"
+          assert hashlib.sha256(obj["index"].encode("utf-8")).hexdigest() == "6b3b2b1afb732c4c0583d2bdb61cc43222b25029d37e184c2fb5a26d9cd1c6e7"
+          (Path(os.environ["DELTA_ROOT"]) / "events.json").write_bytes(registry)
+          PY
+          git worktree add --detach "$root/old" "$BASE_SHA"
+          git worktree add --detach "$root/new" "$BASE_SHA"
+          cp "$root/events.json" "$root/new/docs/portal/events.json"
+          git -C "$root/new" add -- docs/portal/events.json
+          test "$(git -C "$root/new" diff --cached --name-only)" = docs/portal/events.json
+          target_tree="$(git -C "$root/new" write-tree)"
+          target="$(printf '%s\n' 'Temporary offline event delta fixture' | git -c user.name='Offline evidence' -c user.email='fixture@example.invalid' commit-tree "$target_tree" -p "$BASE_SHA")"
+          git -C "$root/new" checkout --detach "$target"
+          test "$(git -C "$root/new" status --porcelain --untracked-files=no)" = ''
+          git worktree add --detach "$root/repeat" "$target"
+          for name in old new repeat; do
+            (
+              cd "$root/$name"
+              echo 'b90734079d068d2ca6fdb636bef9e7acdf294f07592832a552a25bac98847983  package-lock.json' | sha256sum --check --strict
+              npm ci --no-audit --no-fund
+              ./node_modules/.bin/wrangler deploy --dry-run --outdir "$root/bundle-$name"
+              test "$(git status --porcelain --untracked-files=no)" = ''
+            )
+          done
+          python3 scripts/maximus_event_delta.py --base "$BASE_SHA" --target "$target" --expected-events-sha256 428ba4219c92076d6c4c640831e97727410dcf0aad75009dbbca2ac1fba65b5c --old-bundle "$root/bundle-old" --new-bundle "$root/bundle-new" --repeat-bundle "$root/bundle-repeat" | tee "$RUNNER_TEMP/event-delta-evidence.txt"
+          mkdir "$RUNNER_TEMP/event-delta-reviewed"
+          cp "$RUNNER_TEMP/event-delta-evidence.txt" "$RUNNER_TEMP/event-delta-reviewed/"
+          for name in old new repeat; do
+            mkdir "$RUNNER_TEMP/event-delta-reviewed/$name"
+            cp "$root/bundle-$name/"*.js "$RUNNER_TEMP/event-delta-reviewed/$name/"
+          done
+          printf '%s\n' "$target_tree" > "$RUNNER_TEMP/event-delta-reviewed/fixture-tree.txt"
+      - name: Preserve offline build evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: maximus-event-delta-build
+          path: ${{ runner.temp }}/event-delta-reviewed/
+          retention-days: 7
+          if-no-files-found: error
