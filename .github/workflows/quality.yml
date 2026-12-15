@@ -60,7 +60,7 @@ jobs:
           node scripts/build_brand_icons.mjs --check
           node scripts/build_ecosystem.mjs --check
           node scripts/build_maximus.mjs --check
-          node --test scripts/portal.test.mjs scripts/ruble.test.mjs scripts/maximus.test.mjs scripts/event_draft.test.mjs scripts/event_schedule.test.mjs scripts/event_outcome.test.mjs scripts/event_outcome_publication.test.mjs scripts/event_lifecycle.test.mjs scripts/maximus_webhook.test.mjs scripts/maximus_telegram_readiness.test.mjs
+          node --test scripts/portal.test.mjs scripts/ruble.test.mjs scripts/maximus.test.mjs scripts/event_draft.test.mjs scripts/event_schedule.test.mjs scripts/event_outcome.test.mjs scripts/event_outcome_publication.test.mjs scripts/event_outcome_refresh.test.mjs scripts/event_lifecycle.test.mjs scripts/maximus_webhook.test.mjs scripts/maximus_telegram_readiness.test.mjs
           node scripts/build_research_catalog.mjs --check
       - name: Verify offline HTML matches source
         run: node scripts/build_ruble_offline.mjs --check
