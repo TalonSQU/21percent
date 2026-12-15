@@ -124,6 +124,8 @@ jobs:
         run: python3 -m unittest discover -s scripts -p test_maximus_release_bundle.py -v
       - name: Test production bundle on workerd with mocked Telegram
         run: MAXIMUS_BUNDLE_DIR="$RUNNER_TEMP/maximus-bundle" node --test scripts/maximus_workerd.test.mjs
+      - name: Test offline first event delta evidence
+        run: python3 -m unittest discover -s scripts -p test_maximus_event_delta.py -v
       - name: Test offline migration evidence
         run: python3 -m unittest discover -s scripts -p test_maximus_module_migration.py -v
       - name: Rebuild accepted source and repeat exact migration candidate without cloud access

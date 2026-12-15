@@ -1,0 +1,128 @@
+import hashlib
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from maximus_content_scope import CONTENT, EVENTS, PROTECTED, ScopeError
+from maximus_module_migration import COMMAND, SCHEDULE, OLD_IMPORT, NEW_IMPORT, START, END
+from maximus_event_delta import screen_event_delta, event_delta_evidence
+
+BEFORE = b'[{"id":"fixture","status":"planned"}]\n'
+AFTER = b'[{"id":"fixture","status":"held"}]\n'
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+class EventDeltaTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.repo = self.root / "repo"
+        self.repo.mkdir()
+        self.command("init", "-q")
+        self.command("config", "user.name", "Offline fixture")
+        self.command("config", "user.email", "fixture@example.invalid")
+        self.command("config", "core.autocrlf", "false")
+        for path in PROTECTED:
+            self.write(path, b"unchanged\n")
+        self.write(COMMAND, OLD_IMPORT)
+        self.write(CONTENT, b"version\n" + START + b"\nlogic\n" + END)
+        self.write(EVENTS, BEFORE)
+        origin = self.commit("historical")
+        self.addCleanup(patch.stopall)
+        patch("maximus_module_migration.BASELINE", origin).start()
+        self.write(COMMAND, NEW_IMPORT)
+        self.write(SCHEDULE, START + b"\nlogic\n")
+        self.base = self.commit("migration")
+        self.write(EVENTS, AFTER)
+        self.target = self.commit("event delta")
+
+    def command(self, *args):
+        return subprocess.check_output(["git", "-C", str(self.repo), *args], timeout=30)
+
+    def write(self, name, data):
+        file = self.repo / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(data)
+
+    def commit(self, title):
+        self.command("add", "-A")
+        self.command("commit", "-qm", title)
+        return self.command("rev-parse", "HEAD").decode().strip()
+
+    def screen(self, target=None, expected=None):
+        return screen_event_delta(self.base, target or self.target,
+                                  digest(AFTER) if expected is None else expected, self.command)
+
+    def test_exact_content_delta_does_not_authorize(self):
+        result = self.screen()
+        self.assertEqual(result["status"], "EVENT_DELTA_SOURCE_SCREENED")
+        self.assertEqual(result["candidate_events_sha256"], digest(AFTER))
+        self.assertFalse(result["owner_provenance_verified"])
+        self.assertFalse(result["registry_semantics_verified"])
+        self.assertFalse(result["deployment_authorized"])
+
+    def test_refuse_wrong_digest_and_invalid_commits(self):
+        for bad in ("", "f"*64, "Z"*64):
+            with self.subTest(bad=bad), self.assertRaises(ScopeError):
+                self.screen(expected=bad)
+        with self.assertRaises(ScopeError):
+            self.screen(target=self.base)
+        with self.assertRaises(ScopeError):
+            self.screen(target="main")
+        with self.assertRaises(ScopeError):
+            screen_event_delta(self.target, self.base, digest(BEFORE), self.command)
+
+    def test_refuse_changed_worker_inputs(self):
+        for path in (*PROTECTED, SCHEDULE):
+            with self.subTest(path=path):
+                self.command("checkout", "--detach", self.target)
+                self.write(path, b"unexpected")
+                target = self.commit("unreviewed input")
+                with self.assertRaisesRegex(ScopeError, "EVENT_DELTA_PROTECTED_SOURCE_CHANGED"):
+                    self.screen(target)
+
+    def test_refuse_invalid_or_cosmetic_registry(self):
+        for data in (b'{ }', b'[{ "status": "planned", "id": "fixture"}]',
+                     b'[{"id":"fixture","id":"other"}]', b'[{"id":"fixture","x":NaN}]'):
+            with self.subTest(data=data):
+                self.command("checkout", "--detach", self.base)
+                self.write(EVENTS, data)
+                target = self.commit("invalid or cosmetic delta")
+                with self.assertRaises((ScopeError, ValueError)):
+                    self.screen(target, digest(data))
+
+    def test_independent_rebuild_and_reviewed_digest(self):
+        dirs = [self.root / name for name in ("old", "new", "repeat")]
+        for folder, data in zip(dirs, (b"old", b"new", b"new")):
+            folder.mkdir()
+            (folder / "worker.js").write_bytes(data)
+        with patch("maximus_event_delta.MIGRATION_DIGEST", digest(b"old")), \
+             patch("maximus_event_delta.MIGRATION_BYTES", 3):
+            run = lambda *paths, **kw: event_delta_evidence(
+                self.base, self.target, digest(AFTER), *paths, self.command, **kw)
+            result = run(*dirs, expected_candidate=digest(b"new"))
+            self.assertTrue(result["candidate_digest_reviewed"])
+            self.assertFalse(result["deployment_authorized"])
+            self.assertFalse(run(*dirs)["candidate_digest_reviewed"])
+            with self.assertRaises(ScopeError):
+                run(dirs[0], dirs[1], dirs[1])
+            with self.assertRaises(ScopeError):
+                run(*dirs, expected_candidate=digest(b"different"))
+            (dirs[2] / "worker.js").write_bytes(b"different")
+            with self.assertRaises(ScopeError):
+                run(*dirs)
+            (dirs[2] / "worker.js").write_bytes(b"old")
+            (dirs[1] / "worker.js").write_bytes(b"old")
+            with self.assertRaises(ScopeError):
+                run(*dirs)
+        with self.assertRaises(ScopeError):
+            event_delta_evidence(self.base, self.target, digest(AFTER), *dirs, self.command)
+
+
+if __name__ == "__main__":
+    unittest.main()
