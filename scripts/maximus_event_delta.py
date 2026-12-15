@@ -16,6 +16,14 @@ from maximus_migration_stage import MIGRATION_BYTES, MIGRATION_DIGEST
 DIGEST = re.compile(r"[0-9a-f]{64}")
 INPUTS = (*PROTECTED, SCHEDULE)
 
+# Fixed first content rollout. A different registry or Worker requires a
+# separately reviewed transition profile; never silently skip the gate.
+RELEASE_BASE = "936e6371ff8f67a1c667952d210562636115b0cb"
+RELEASE_BASE_EVENTS = "ba8786fcdf7e8e3c436bd24ef1c531fed78d0be3aada184c32bc72567af7197e"
+RELEASE_EVENTS = "428ba4219c92076d6c4c640831e97727410dcf0aad75009dbbca2ac1fba65b5c"
+RELEASE_MODULE = "55ee656040c497be5da80f24b94ddd766f51ccb66412cf909f6a91a6613c4352"
+RELEASE_BYTES = 49137
+
 
 def unique_object(pairs):
     result = {}
@@ -80,6 +88,32 @@ def event_delta_evidence(base, target, expected_events_sha256, old_dir, new_dir,
             "candidate_module_sha256": new[0], "candidate_module_bytes": new[1],
             "repeat_module_sha256": repeat[0], "repeat_module_bytes": repeat[1],
             "candidate_digest_reviewed": expected_candidate is not None}
+
+
+def release_profile(target, bundle_dir, command=git):
+    """Choose the bounded offline release gate using exact Git and module bytes.
+
+    This is not owner/source provenance or a protected deployment admission.
+    New event or Worker revisions require a deliberately reviewed new profile.
+    """
+    require(isinstance(target, str) and SHA.fullmatch(target)
+            and command("cat-file", "-t", target) == b"commit\n"
+            and command("merge-base", RELEASE_BASE, target).strip().decode("ascii") == RELEASE_BASE,
+            "EVENT_RELEASE_LINEAGE_REQUIRED")
+    require(hashlib.sha256(blob(RELEASE_BASE, EVENTS, command)).hexdigest() == RELEASE_BASE_EVENTS,
+            "EVENT_RELEASE_BASE_REGISTRY_REQUIRED")
+    digest = hashlib.sha256(blob(target, EVENTS, command)).hexdigest()
+    if digest == RELEASE_BASE_EVENTS:
+        require(source_bridge(target, command)["status"] == "MIGRATION_SOURCE_MATCH",
+                "EVENT_RELEASE_BASE_SOURCE_REQUIRED")
+        require(bundle_measure(bundle_dir) == (MIGRATION_DIGEST, MIGRATION_BYTES),
+                "EVENT_RELEASE_BASE_MODULE_REQUIRED")
+        return "restored"
+    require(digest == RELEASE_EVENTS, "EVENT_RELEASE_UNREVIEWED_REGISTRY")
+    screen_event_delta(RELEASE_BASE, target, RELEASE_EVENTS, command)
+    require(bundle_measure(bundle_dir) == (RELEASE_MODULE, RELEASE_BYTES),
+            "EVENT_RELEASE_CANDIDATE_MODULE_REQUIRED")
+    return "event-236"
 
 
 def main():

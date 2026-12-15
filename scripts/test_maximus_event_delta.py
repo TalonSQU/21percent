@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 from maximus_content_scope import CONTENT, EVENTS, PROTECTED, ScopeError
 from maximus_module_migration import COMMAND, SCHEDULE, OLD_IMPORT, NEW_IMPORT, START, END
-from maximus_event_delta import screen_event_delta, event_delta_evidence
+from maximus_event_delta import screen_event_delta, event_delta_evidence, release_profile
 
 BEFORE = b'[{"id":"fixture","status":"planned"}]\n'
 AFTER = b'[{"id":"fixture","status":"held"}]\n'
@@ -122,6 +122,35 @@ class EventDeltaTests(unittest.TestCase):
                 run(*dirs)
         with self.assertRaises(ScopeError):
             event_delta_evidence(self.base, self.target, digest(AFTER), *dirs, self.command)
+
+    def test_release_profile_never_silently_skips_unknown_content_or_code(self):
+        folder = self.root / "release-bundle"
+        folder.mkdir()
+        module = folder / "worker.js"
+        module.write_bytes(b"old")
+        with patch("maximus_event_delta.RELEASE_BASE", self.base), \
+             patch("maximus_event_delta.RELEASE_BASE_EVENTS", digest(BEFORE)), \
+             patch("maximus_event_delta.RELEASE_EVENTS", digest(AFTER)), \
+             patch("maximus_event_delta.MIGRATION_DIGEST", digest(b"old")), \
+             patch("maximus_event_delta.MIGRATION_BYTES", 3), \
+             patch("maximus_event_delta.RELEASE_MODULE", digest(b"new")), \
+             patch("maximus_event_delta.RELEASE_BYTES", 3):
+            self.assertEqual(release_profile(self.base, folder, self.command), "restored")
+            with self.assertRaises(ScopeError):
+                release_profile(self.target, folder, self.command)
+            module.write_bytes(b"new")
+            self.assertEqual(release_profile(self.target, folder, self.command), "event-236")
+            with self.assertRaises(ScopeError):
+                release_profile(self.base, folder, self.command)
+            self.write(EVENTS, b'[{"id":"other","status":"held"}]')
+            unknown = self.commit("unknown content")
+            with self.assertRaisesRegex(ScopeError, "EVENT_RELEASE_UNREVIEWED_REGISTRY"):
+                release_profile(unknown, folder, self.command)
+            self.command("checkout", "--detach", self.target)
+            self.write(SCHEDULE, b"changed")
+            changed = self.commit("unknown code")
+            with self.assertRaises(ScopeError):
+                release_profile(changed, folder, self.command)
 
 
 if __name__ == "__main__":
