@@ -159,3 +159,7 @@ Run 49595181069 / job 152723085245 / attempt 1 / SHA `40fcbd2019a37235fde1de63f5
 ### Постоянная проверка первого content-only выпуска
 
 Runtime CI выбирает `restored` или `event-236` по exact Git registry SHA-256 и module digest/size, независимо от VERSION. Неизвестный реестр или изменение защищённых Worker inputs останавливает CI до отдельного review профиля. При `event-236` CI заново собирает точный baseline и независимый повтор exact PR/main, сверяет reviewed digest и запускает общий SQLite transition; без исторических ZIP и облачных credentials. Проверка не заменяет свежую owner provenance, U06 readback, защищённое admission и production acceptance. Следующее изменение Worker/реестра требует явной ревизии ограниченного профиля; это не универсальный gate всех будущих выпусков.
+
+### Допуск по происхождению U06
+
+`maximus_event_u06_origin.py` проверяет исторический successful first-attempt U06 run на точном 0.2.22, first-parent lineage, неизменный тег, ID workflow 455029240, единственный запуск, точную пару jobs/steps и временной порядок, записанное approval `maximus-readonly` и повторную сверку. Это историческое доказательство выполнения доверенного workflow, не текущий provider readback и не разрешение записи. Фактический run ID будет установлен только после настоящей приёмки; до неё gate не имеет положительного production результата. Реальный вызывающий сценарий также обязан проверить свежий источник #236, финальную сборку, текущий main/CI/tag и независимый readback, отдельные approval и transport.
