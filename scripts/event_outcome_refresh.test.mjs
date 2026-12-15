@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {execFileSync} from 'node:child_process';
+import {execFileSync,spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,dirname} from 'node:path';
@@ -35,7 +36,7 @@ function fixture(t){
  write('docs/index.html',index);project('0.2.10');const old=commit('historical');
  const draft=prepareOutcomeDraft({action:'opened',repository:{full_name:repository,owner},sender:owner,issue},{repository,owner,baseSha:old},[e],researchPublications);
  project('0.2.22');write('docs/index.html',index+'\n<!-- new base -->\n');const current=commit('current');
- return {git,write,commit,old,current,draft,config:{repository,owner,baseSha:current}};
+ return {root,git,write,commit,old,current,draft,config:{repository,owner,baseSha:current}};
 }
 test('Exact descendant with only version projections refreshes unchanged outcome',t=>{
  const f=fixture(t),result=refreshOutcomePublication(f.draft,issue,f.config,f.git);
@@ -69,4 +70,19 @@ test('Reject non-descendant, symbolic ref and same revision',t=>{
  assert.throws(()=>refreshScope(f.current,f.old,f.git));
  assert.throws(()=>refreshScope(f.old,'HEAD',f.git));
  assert.throws(()=>refreshScope(f.old,f.old,f.git));
+});
+
+test('Stdin adapter runs the real generator without writing the fixture repository',t=>{
+ const f=fixture(t),script=fileURLToPath(new URL('./event_outcome_prepare.mjs',import.meta.url));
+ const before=f.git('status','--porcelain').toString();
+ const run=spawnSync(process.execPath,[script],{cwd:f.root,input:JSON.stringify({draft:f.draft,issue,config:f.config}),encoding:'utf8',timeout:30000,maxBuffer:5000000});
+ assert.equal(run.status,0,run.stderr);
+ const result=JSON.parse(run.stdout);
+ assert.equal(JSON.parse(result.registryText)[0].status,'held');
+ assert.equal(result.refreshEvidence.currentBaseSha,f.current);
+ assert.equal(result.evidence.deploymentAuthorized,false);
+ assert.equal(f.git('status','--porcelain').toString(),before);
+ const bad=spawnSync(process.execPath,[script],{cwd:f.root,input:'{}',encoding:'utf8',timeout:30000});
+ assert.notEqual(bad.status,0);
+ assert.equal(bad.stdout,'');
 });

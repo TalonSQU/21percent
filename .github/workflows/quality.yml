@@ -56,7 +56,9 @@ jobs:
         run: node scripts/build_signal_motion.mjs --check
 
       - name: Test owner event artifact provenance offline
-        run: python3 -m unittest discover -s scripts -p test_event_outcome_source.py -v
+        run: |
+          python3 -m unittest discover -s scripts -p test_event_outcome_source.py -v
+          python3 -m unittest discover -s scripts -p test_event_outcome_prepare.py -v
       - name: Portal calculation and catalog tests
         run: |
           node scripts/build_brand_icons.mjs --check
