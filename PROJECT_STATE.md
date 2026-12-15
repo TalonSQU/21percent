@@ -4,6 +4,10 @@
 
 ## Активная цель MAXIMUS-CLOUD-01
 
+### U06 — кандидат защищённой итоговой приёмки
+
+15.12.2026: 0.2.21 exact main `0776db79d76dd9b0ace199c9d015cfdec7e06f09`, пять обязательных CI и точный microversion tag PASS; main protected, только main, открытых PR до кандидата 0. U06 run 49351424919/job 151874208859 SUCCESS, recorded owner approval и шаг возврата 19:37:30–19:40:30 UTC подтверждены по API и журналу. Кандидат 0.2.22: отдельный owner-only manual workflow, read-only environment, pinned U06 provenance, rebuild и отдельный readback, scoped read-only credentials, invalid webhook probe, обязательные независимые подтверждения владельцем PC-off и network status. Не запускать до exact PR/main CI/tag, проверки защиты environment, наличия секретов и реальной приёмки. Новых cloud writes нет; #206/#236/#248/#249 остаются открыты. Владелец ещё не подтвердил сценарии после U06.
+
 ### U05 — owner accepted; U06 restore workflow integrated
 
 Owner confirmed all five Telegram checks after U05 rollback in chat: /start, /help, feed, lectures and Mini App. Not independent PC-off or global convergence evidence. 0.2.19 exact main/tag 5/5 PASS; #246 merged 0.2.20 `e3eac4f0eb2cf220debabd91b1e626365ac74f43` after exact PR 3/3 PASS, 197 Python/29 Node. Preserve exact main until actual restore outcome; main CI pending at preparation. 0.2.21 candidate: pure final read-only acceptance contract, exact independently supplied activation/rollback/restoration IDs and chronological windows, >=300s after restoration, shared four-version verifier and repeated readback around invalid probe. Separate owner attestations for Telegram and PC-off, explicit network status. No transport/CLI, no cloud writes, no global convergence or SQLite contents claim. HOLD merge until verified restoration. #206/#236 unchanged.
