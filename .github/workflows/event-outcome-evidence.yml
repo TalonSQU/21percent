@@ -1,0 +1,74 @@
+# Temporary evidence workflow for PR #251. Remove before merge.
+name: Event outcome actual source evidence
+on:
+  pull_request:
+    types: [opened, synchronize]
+    branches: [main]
+permissions: {}
+jobs:
+  prepare:
+    if: github.repository == 'TalonSQU/21percent' && github.event.pull_request.number == 251 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/maximus-event-delta' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+    env:
+      TOOL_SHA: ${{ github.event.pull_request.head.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903
+        with:
+          node-version: '22.24.0'
+          package-manager-cache: false
+      - name: Fetch exact historical ZIP without extraction
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          repository: TalonSQU/21percent
+          run-id: 49254653707
+          artifact-ids: '16734583258'
+          skip-decompress: true
+          digest-mismatch: error
+          path: ${{ runner.temp }}/outcome-source
+      - name: Run actual source and preparation gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          set -euo pipefail
+          test "$BASE_SHA" = 936e6371ff8f67a1c667952d210562636115b0cb
+          test "$(git rev-parse HEAD)" = "$TOOL_SHA"
+          test "$(node --version)" = v22.24.0
+          mapfile -d '' -t files < <(find "$RUNNER_TEMP/outcome-source" -type f -print0)
+          test "${#files[@]}" = 1
+          test "$(wc -c < "${files[0]}")" = 685
+          python3 scripts/event_outcome_prepare.py --zip "${files[0]}" --issue 236 --run 49254653707 --artifact 16734583258 --sha256 ef3ec42f4fe5c5d6f8fd0e93378e400e64ef01d412595e2f1ada9f1a17e85c34 --base-sha 8feb2f0b22b01021a4f36599bf7335c2f3ff45c8 --current-sha "$BASE_SHA" --tool-sha "$TOOL_SHA" --output "$RUNNER_TEMP/outcome-candidate.json"
+      - name: Verify independent registry digest and record evidence
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          p = Path(os.environ["RUNNER_TEMP"]) / "outcome-candidate.json"
+          candidate = json.loads(p.read_text(encoding="utf-8"))
+          assert candidate["status"] == "OUTCOME_CANDIDATE_PREPARED"
+          assert candidate["publication_authorized"] is False
+          assert candidate["deployment_authorized"] is False
+          registry = candidate["registryText"].encode("utf-8")
+          assert len(registry) == 2665
+          assert hashlib.sha256(registry).hexdigest() == "428ba4219c92076d6c4c640831e97727410dcf0aad75009dbbca2ac1fba65b5c"
+          print("OUTCOME_ACTUAL_SOURCE_PASS", json.dumps({"tool_sha": os.environ["TOOL_SHA"], "base_sha": os.environ["BASE_SHA"], "registry_bytes": len(registry), "registry_sha256": hashlib.sha256(registry).hexdigest(), "index_sha256": hashlib.sha256(candidate["index"].encode("utf-8")).hexdigest(), "publication_authorized": False, "deployment_authorized": False}, sort_keys=True))
+          PY
+      - name: Retain reviewed candidate for integration
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: outcome-236-candidate
+          path: ${{ runner.temp }}/outcome-candidate.json
+          retention-days: 7
+          if-no-files-found: error
