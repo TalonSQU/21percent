@@ -1,0 +1,78 @@
+# Temporary actual-content transition evidence for #251. Remove before merge.
+name: MAXIMUS actual content runtime evidence
+on:
+  pull_request:
+    types: [opened, synchronize]
+    branches: [main]
+permissions: {}
+jobs:
+  verify:
+    if: github.repository == 'TalonSQU/21percent' && github.event.pull_request.number == 251 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/maximus-event-delta' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: read
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      TOOL_SHA: ${{ github.event.pull_request.head.sha }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903
+        with:
+          node-version: '22.24.0'
+          package-manager-cache: false
+      - name: Install pinned offline test toolchain
+        run: |
+          set -euo pipefail
+          test "$BASE_SHA" = 936e6371ff8f67a1c667952d210562636115b0cb
+          test "$(git rev-parse HEAD)" = "$TOOL_SHA"
+          test "$(node --version)" = v22.24.0
+          test "$(npm --version)" = 10.9.9
+          echo 'b90734079d068d2ca6fdb636bef9e7acdf294f07592832a552a25bac98847983  package-lock.json' | sha256sum --check
+          npm ci --no-audit --no-fund
+      - name: Download exact reviewed build archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          repository: TalonSQU/21percent
+          run-id: 49547353154
+          artifact-ids: '16881304780'
+          skip-decompress: true
+          digest-mismatch: error
+          path: ${{ runner.temp }}/content-build-source
+      - name: Verify exact bytes and test both runtimes and shared SQLite transition
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, io, os, zipfile
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"])
+          files = [p for p in (root / "content-build-source").rglob("*") if p.is_file()]
+          assert len(files) == 1 and not files[0].is_symlink()
+          assert files[0].stat().st_size == 33714
+          raw = files[0].read_bytes()
+          assert hashlib.sha256(raw).hexdigest() == "b2f17b748db85a31d2178cb00518eae740f04eef9f615e7e9ab9940d9a7f6a41"
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              expected = {"old/cloudflare-worker.js", "new/cloudflare-worker.js", "repeat/cloudflare-worker.js", "event-delta-evidence.txt", "fixture-tree.txt"}
+              assert len(z.infolist()) == len(expected) and set(z.namelist()) == expected
+              assert z.testzip() is None
+              old, new, repeat = (z.read(f"{name}/cloudflare-worker.js") for name in ("old", "new", "repeat"))
+          assert len(old) == 48371 and hashlib.sha256(old).hexdigest() == "33d87ab13087e8eee0e4c18ecdc2289f7290f166aa4971036edd6086788f3366"
+          assert len(new) == 49137 and hashlib.sha256(new).hexdigest() == "55ee656040c497be5da80f24b94ddd766f51ccb66412cf909f6a91a6613c4352"
+          assert new == repeat
+          for name, data in (("old", old), ("new", new)):
+              out = root / "content-runtime" / name
+              out.mkdir(parents=True, exist_ok=False)
+              (out / "cloudflare-worker.js").write_bytes(data)
+          PY
+          for name in old new; do
+            MAXIMUS_BUNDLE_DIR="$RUNNER_TEMP/content-runtime/$name" node --test scripts/maximus_workerd.test.mjs
+          done
+          MAXIMUS_TRANSITION_PROFILE=event-236 MAXIMUS_OLD_BUNDLE_DIR="$RUNNER_TEMP/content-runtime/old" MAXIMUS_NEW_BUNDLE_DIR="$RUNNER_TEMP/content-runtime/new" node --test scripts/maximus_ledger_transition.test.mjs
+          test "$(git status --porcelain --untracked-files=no)" = ''
