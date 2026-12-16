@@ -6,7 +6,7 @@
 
 **U06 DONE (read-only + owner attestation).** [Run 49733404368](https://github.com/TalonSQU/21percent/actions/runs/49733404368), exact 0.2.22 `936e6371ff8f67a1c667952d210562636115b0cb`, attempt 1, jobs 153204636277/153205086805 SUCCESS. Approval TalonSQU / maximus-readonly. Readback 06:40:17Z: `MIGRATION_ACCEPTANCE_READBACK_VERIFIED`, active UUID `6468cf6c-a3d0-4727-aa57-e5bdb1dcecca`, deployment `bbe73f86-1c06-4238-9ba3-cf6598804ab2`, module SHA256 `33d87ab13087e8eee0e4c18ecdc2289f7290f166aa4971036edd6086788f3366`. Namespace/webhook и owner real test/PC-off подтверждены; RF_NO_VPN_NOT_VERIFIED, независимая доставка, глобальная сходимость и production SQLite не доказаны. Cloud deployment writes false. [#211](https://github.com/TalonSQU/21percent/issues/211#issuecomment-7761782539). Исторические mutation workflows не запускать повторно.
 
-**0.2.23 — #251 merged.** Восстановлены точные offline-контракты первого content delta из сохранённого тега `archive/maximus-event-delta-2026-12-15` (HEAD `3a56b4b65bd2d16f1e8f813d45fea0f18c8d48bf`, 15 commits, 22 files, historical CI 3/3 PASS). Exact candidate 3/3 PASS, squash main `a852d824b8d662db5bb03d9e91b7469e31efa53a`; main CI/tag проверяются отдельно. Registry без изменений. Постоянный runtime release profile restored/event-236 независимо от VERSION обязателен: прежний migration-specific блок заканчивается на 0.2.22. Не выдавать offline gate за разрешение deployment.
+**0.2.23 — #251 merged.** Восстановлены точные offline-контракты первого content delta из сохранённого тега `archive/maximus-event-delta-2026-12-15` (HEAD `3a56b4b65bd2d16f1e8f813d45fea0f18c8d48bf`, 15 commits, 22 files, historical CI 3/3 PASS). Exact candidate 3/3 PASS, squash main `a852d824b8d662db5bb03d9e91b7469e31efa53a`; main CI/Pages/maintenance/tag PASS. Registry без изменений. Постоянный runtime release profile restored/event-236 независимо от VERSION обязателен: прежний migration-specific блок заканчивается на 0.2.22. Не выдавать offline gate за разрешение deployment.
 
 ### Очередь и критерии
 
@@ -18,13 +18,13 @@
 | #206 | IN_PROGRESS | E02 DONE, живой анонс/итог, согласованная синхронизация и внешняя приёмка отдельно |
 | #248 | WAITING | После #211: проверенные публичные проекты, компактный блок, static/JS parity и визуальная проверка |
 | #249 | WAITING | Приватные агрегированные метрики без новых трекеров до правовой и технической проверки |
-| #253 | REVIEW | 0.2.24 candidate: контроль корня и indexed ignore policy; предыдущий CI 3/3 PASS, повторная проверка на 0.2.23 |
-| #252 | REVIEW | setup-node 7.2.0, exact CI на 0.2.22 PASS; повторить совместимость после интеграции #251 |
+| #253 | DONE | 0.2.24 `da98e1ae0e3eba163f810be19ef77afe8de73f71`, exact CI/Pages/maintenance/tag PASS |
+| #252 / #254 | REVIEW | 0.2.25 candidate: exact 16 workflow blobs from #252, retention QA, исключение отдельного журнала; закрыть #252 только после проверки main и идентичности blobs |
 
 ### Следующие действия
 
-1. #251 merged: exact main CI/Pages/maintenance/tag; registry и production Worker не изменены.
-2. #253/#252: сериализовать интеграцию и версии; после изменения base повторить exact CI, не принимать старый PASS.
+1. #251/#253 merged, exact main CI/Pages/maintenance/tag PASS; registry и production Worker не изменены.
+2. #254/#252: единый кандидат 0.2.25, повторить exact CI, проверить main/tag и эквивалентность pins, затем закрыть дубликат #252.
 3. #236: повторно проверить владельческую заявку, ZIP/receipt или новый проверенный источник. Старые артефакты имеют сроки хранения; постоянный CI от них не зависит. Исторический source run 49546373921, build 49547353154, runtime 49595181069; точные digest и границы в [MAXIMUS_CONTENT_UPDATE.md](docs/MAXIMUS_CONTENT_UPDATE.md). До записи Worker нужен отдельный protected caller/transport, отдельные approvals, exact candidate CI/tag/build, previous-deployment guard, no retry и независимый readback. Не использовать one-shot migration workflows.
 4. После #211 переходить к #248/#206/#249; не закрывать незавершённые критерии.
 
