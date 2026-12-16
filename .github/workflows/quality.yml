@@ -31,7 +31,9 @@ jobs:
           python3 -m unittest discover -s scripts -p test_project_state.py -v
           python3 scripts/project_state.py
       - name: Test browser diagnostic safeguards
-        run: python3 -m unittest discover -s scripts -p test_browser_diagnostics.py -v
+        run: |
+          python3 -m unittest discover -s scripts -p test_browser_diagnostics.py -v
+          python3 -m unittest discover -s scripts -p test_visual_artifact_retention.py -v
       - name: Test performance summary
         run: |
           python3 -m unittest discover -s scripts -p test_measure_portal.py -v
@@ -87,9 +89,10 @@ jobs:
           python3 scripts/check_social_preview.py
 
       - name: Capture portal visual regression evidence
+        id: visual
         env:
           BASELINE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: python3 scripts/check_portal_visual.py --out visual-qa --baseline "$BASELINE"
+        run: python3 scripts/check_portal_visual.py --out visual-qa --baseline "$BASELINE" --retention-output "$GITHUB_OUTPUT"
       - name: Upload screenshots and pixel comparison report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -97,4 +100,4 @@ jobs:
           name: portal-visual-qa-${{ github.run_id }}
           path: visual-qa/
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: ${{ job.status == 'success' && steps.visual.outputs.retention_days == '3' && 3 || 14 }}
