@@ -291,4 +291,8 @@ TD-PORTAL-001, TD-PORTAL-002 и TD-PORTAL-003: закрыты по резуль�
 
 0.2.23 — #251/#211/#236: восстановлены offline-контракты content delta и постоянный runtime release profile, не зависящий от VERSION. U06 run 49733404368 SUCCESS на 0.2.22. Registry и production Worker не изменены; новый exact CI, main/tag и защищённый content rollout проверяются отдельно.
 
-0.2.24 — #253: контроль корня и indexed ignore policy в существующих quality/recovery/inventory. Накопительный журнал [PROBLEMS_AND_SOLUTIONS](reports/PROBLEMS_AND_SOLUTIONS.md); без автоматического удаления или локальной приёмки.
+0.2.24 — #253: контроль корня и indexed ignore policy в существующих quality/recovery/inventory. Без автоматического удаления или локальной приёмки; evidence в #253.
+
+0.2.25 — #254/#252: сокращённый retention визуальных архивов только при exact RGB-identical успешных PR, обновлены 18 pins setup-node в 16 workflow, отдельный журнал исключён по решению владельца; история Git и Issues сохраняются.
+
+0.2.26 — #255: ограниченный транспорт staging первого content delta, тесты без внешних вызовов. Production caller и registry ещё не изменены.

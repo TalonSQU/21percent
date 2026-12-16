@@ -15,6 +15,7 @@ import hashlib
 import http.server
 import io
 import json
+import re
 from pathlib import Path
 import shutil
 import struct
@@ -126,6 +127,74 @@ def diff_pct(a,b):
     ensure(a[:2]==b[:2],"Screenshot dimensions differ")
     aa,bb=a[2],b[2]
     return round(100*sum(aa[i:i+3]!=bb[i:i+3] for i in range(0,len(aa),3))/(a[0]*a[1]),4)
+
+def baseline_fields(current, previous):
+    # A rounded 0.0000% can conceal a changed pixel on a large screen.
+    return {"changed_pixels_percent": diff_pct(current, previous),
+            "baseline_rgb_identical": current == previous}
+
+
+def visual_retention_days(report, event_name, event, commit):
+    """Conservative retention of complete, reproducible visual evidence.
+
+    Short retention is allowed only for a successful, non-draft same-repo PR
+    with exact baseline/checkout, all expected views and identical RGB bytes.
+    The workflow independently requires success before using this result.
+    """
+    try:
+        if event_name != "pull_request":
+            return 14
+        pr = event["pull_request"]
+        head, base = pr["head"], pr["base"]
+        branch = head["ref"]
+        rid = head["repo"]["id"]
+        if (pr["draft"] is not False or type(rid) is not int or rid <= 0
+                or type(base["repo"]["id"]) is not int or base["repo"]["id"] != rid
+                or not isinstance(branch, str) or not branch
+                or branch.lower().startswith(("design/", "qa/"))):
+            return 14
+        labels = pr["labels"]
+        if (not isinstance(labels, list)
+                or any(not isinstance(label["name"], str) for label in labels)
+                or any(label["name"].lower() == "retain-visual-evidence" for label in labels)):
+            return 14
+        if (not all(isinstance(sha, str) and re.fullmatch(r"[a-f0-9]{40}", sha)
+                    and sha != "0"*40 for sha in (commit, base["sha"]))
+                or report["commit"] != commit or report["baseline"] != base["sha"]):
+            return 14
+        expected = {name for name, _, _, _ in VIEWS}
+        expected |= {name+"-dark" for name, _, _, anchor in VIEWS
+                     if not anchor.startswith("ruble/")}
+        rows = report["views"]
+        if (not isinstance(rows, list) or len(rows) != len(expected)
+                or {r["view"] for r in rows} != expected):
+            return 14
+        for row in rows:
+            if ("baseline_status" in row or row.get("baseline_rgb_identical") is not True
+                    or type(row.get("changed_pixels_percent")) not in (int, float)
+                    or row["changed_pixels_percent"] != 0):
+                return 14
+        return 3
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return 14
+
+
+def write_retention_output(report, output):
+    days = 14
+    try:
+        event_name = os.environ.get("GITHUB_EVENT_NAME", "")
+        if event_name == "pull_request":
+            with Path(os.environ["GITHUB_EVENT_PATH"]).open("rb") as stream:
+                raw = stream.read(1_048_577)
+            if len(raw) <= 1_048_576:
+                days = visual_retention_days(report, event_name, json.loads(raw),
+                                             os.environ.get("GITHUB_SHA", ""))
+    except (KeyError, OSError, UnicodeError, ValueError):
+        pass
+    with output.open("a", encoding="utf-8") as stream:
+        stream.write(f"retention_days={days}\n")
+    print(f"QA_ARTIFACT_RETENTION days={days}", flush=True)
+
 
 class DevTools:
     """Small local-only RFC6455/CDP client; no network dependencies."""
@@ -277,6 +346,7 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--out",type=Path,default=Path("visual-qa"))
     parser.add_argument("--baseline",default="")
+    parser.add_argument("--retention-output",type=Path,help="Optional CI step output after complete visual validation")
     args=parser.parse_args()
     chrome=next((shutil.which(n) for n in ("google-chrome","chromium","chromium-browser") if shutil.which(n)),None)
     ensure(chrome,"Chrome or Chromium required")
@@ -329,12 +399,14 @@ def main():
                     with serve(base_dir) as old_url:
                         previous_path=out/("baseline-"+name+".png")
                         previous=capture(chrome,old_url+route,previous_path,w,h,tmp/("baseline-"+name),section,theme)
-                    record["changed_pixels_percent"]=diff_pct(current,previous)
+                    record.update(baseline_fields(current,previous))
                 report["views"].append(record)
                 print(name,record,flush=True)
     (out/"report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     ensure(not pairs,"Missing dark counterparts")
     build_review(out)
+    if args.retention_output is not None:
+        write_retention_output(report, args.retention_output)
     print(f"PASS: {count} real Chromium screenshots; theme, dimensions and raster integrity verified")
     if args.baseline:
         print("Visual pixel differences are reported for review, not automatic aesthetic approval.")
