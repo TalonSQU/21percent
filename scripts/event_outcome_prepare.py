@@ -9,8 +9,13 @@ import json
 import os
 import subprocess
 from pathlib import Path
-from event_outcome_source import verify_source, require, SHA, MAX_ZIP
-from repository_maintenance import api
+import re
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
+from urllib.request import build_opener, ProxyHandler, Request
+from event_outcome_source import verify_source, require, SHA, DIGEST, MAX_ZIP, positive
+from maximus_deploy import NoRedirect
+from repository_maintenance import api, REPO
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_PACKET = 131072
@@ -20,6 +25,65 @@ MAX_RESULT = 5_000_000
 def digest(s):
     require(isinstance(s, str))
     return hashlib.sha256(s.encode("utf-8")).hexdigest()
+
+
+def archive_location(url):
+    """Only documented Actions artifact storage hosts, not arbitrary redirects."""
+    require(isinstance(url, str) and 0 < len(url) <= 8192
+            and url.isascii() and all(32 < ord(c) < 127 for c in url))
+    value = urlsplit(url)
+    host = value.hostname or ""
+    require(value.scheme == "https" and value.netloc == host
+            and not value.fragment and value.path.startswith("/") and value.query
+            and (host == "results-receiver.actions.githubusercontent.com"
+                 or re.fullmatch(r"[a-z0-9]{3,24}\.blob\.core\.windows\.net", host)))
+    return url
+
+
+def download_archive(receipt, token, *, opener=None):
+    """Fetch exact ZIP bytes without forwarding GitHub credentials or retrying.
+    
+    The caller still must run prepare/verify_source against current API state.
+    No extraction, provider call, source authorization or publication here.
+    """
+    artifact = receipt.get("artifact")
+    expected = receipt.get("sha256")
+    require(positive(artifact) and artifact < 10**20
+            and isinstance(expected, str) and DIGEST.fullmatch(expected)
+            and isinstance(token, str) and 0 < len(token) <= 4096
+            and token.isascii() and all(32 < ord(c) < 127 for c in token))
+    client = opener if opener is not None else build_opener(ProxyHandler({}), NoRedirect())
+    try:
+        req = Request(f"https://api.github.com/repos/{REPO}/actions/artifacts/{artifact}/zip",
+                      headers={"Authorization": "Bearer " + token,
+                               "Accept": "application/vnd.github+json",
+                               "X-GitHub-Api-Version": "2022-11-28",
+                               "User-Agent": "21percent-event-source"}, method="GET")
+        try:
+            with client.open(req, timeout=20):
+                require(False)  # Only the documented 302 redirect is accepted.
+        except HTTPError as redirect:
+            try:
+                require(redirect.code == 302)
+                locations = redirect.headers.get_all("Location") or []
+                require(len(locations) == 1)
+                location = archive_location(locations[0])
+            finally:
+                redirect.close()
+        # A new request intentionally has no Authorization, Cookie or Referer.
+        # The opener refuses a second redirect, including HTTP downgrade.
+        with client.open(Request(location, method="GET",
+                         headers={"User-Agent": "21percent-event-source"}), timeout=20) as response:
+            require(response.getcode() == 200)
+            data = response.read(MAX_ZIP + 1)
+        require(isinstance(data, bytes) and 0 < len(data) <= MAX_ZIP
+                and hashlib.sha256(data).hexdigest() == expected)
+        return data
+    except HTTPError as exc:
+        exc.close()
+        raise ValueError("OUTCOME_DOWNLOAD_REFUSED") from None
+    except (OSError, URLError, TimeoutError, ValueError):
+        raise ValueError("OUTCOME_DOWNLOAD_REFUSED") from None
 
 
 def child_env():
@@ -88,7 +152,9 @@ def check_checkout(expected):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--zip", required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--zip")
+    source.add_argument("--download", action="store_true", help="Fetch exact original ZIP with GH_TOKEN; read-only")
     parser.add_argument("--issue", type=int, required=True)
     parser.add_argument("--run", type=int, required=True)
     parser.add_argument("--artifact", type=int, required=True)
@@ -103,11 +169,14 @@ def main():
         output = Path(args.output).resolve()
         require(ROOT != output and ROOT not in output.parents and not output.exists()
                 and not Path(args.output).is_symlink())
-        path = Path(args.zip)
-        require(path.is_file() and not path.is_symlink())
-        with path.open("rb") as stream:
-            data = stream.read(MAX_ZIP + 1)
         receipt = {k: getattr(args, k) for k in ("issue", "run", "artifact", "sha256", "base_sha")}
+        if args.download:
+            data = download_archive(receipt, os.environ.get("GH_TOKEN", ""))
+        else:
+            path = Path(args.zip)
+            require(path.is_file() and not path.is_symlink())
+            with path.open("rb") as stream:
+                data = stream.read(MAX_ZIP + 1)
         result = prepare(data, receipt, args.current_sha)
         check_checkout(args.tool_sha)
         with output.open("x", encoding="utf-8", newline="\n") as out:
