@@ -6,7 +6,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-from resource_inventory import tracked_root_violations
+from resource_inventory import tracked_root_violations, tracked_ignore_violations
 
 ROOT = Path(__file__).resolve().parents[1]
 TRACKED = set(subprocess.check_output(
@@ -17,7 +17,12 @@ if root_violations:
     print(f"ROOT_LAYOUT_REVIEW: {root_violations} tracked paths outside canonical root; "
           "review resource_inventory.py root contract", file=sys.stderr)
     sys.exit(1)
-print("PASS: canonical tracked root layout")
+ignored_violations = tracked_ignore_violations(ROOT)
+if ignored_violations:
+    print(f"TRACKED_IGNORE_REVIEW: {ignored_violations} indexed paths match "
+          "repository root .gitignore; review before reading file contents", file=sys.stderr)
+    sys.exit(1)
+print("PASS: canonical tracked root layout and repository ignore policy")
 
 REQUIRED = {
     "README.md", "VERSION", "CHANGELOG.md", "ROADMAP.md", "AGENTS.md", "assets/README.md", "assets/catalog.json", "scripts/asset_catalog.py", "scripts/test_asset_catalog.py",

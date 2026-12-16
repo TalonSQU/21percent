@@ -40,6 +40,16 @@ def tracked_root_violations(paths):
     ))
 
 
+def tracked_ignore_violations(root):
+    """Count indexed paths matching the repository root .gitignore only.
+
+    Do not use global or .git/info exclusions, print path names, or inspect
+    the contents of the matched files. This is a layout gate, not a secret scan.
+    """
+    matches = git(root, "ls-files", "-c", "-i", "-z", "--exclude-from=.gitignore")
+    return len({path for path in matches.split(b"\0") if path})
+
+
 def root_entry_kind(name, info):
     """Classify one immediate root entry without opening it or emitting its name."""
     if is_link(info):
@@ -149,6 +159,7 @@ def inventory(root):
             "head_blobs": len(blobs), "head_blob_bytes": sum(blobs),
             "index_paths": len(tracked), "worktrees": state["worktrees"],
             "tracked_root_violations": tracked_root_violations(tracked),
+            "tracked_ignore_violations": tracked_ignore_violations(root),
             "git_objects": objects, "git_size_unit": "KiB",
             "worktree": working, "disk_total_bytes": disk.total,
             "disk_free_bytes": disk.free}

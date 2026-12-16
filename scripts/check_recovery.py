@@ -55,6 +55,7 @@ def main():
             require(resources["head"] == restored["head"] and resources["worktree"]["complete"],
                     "Resource inventory incomplete")
             require(resources["tracked_root_violations"] == 0 and
+                    resources["tracked_ignore_violations"] == 0 and
                     resources["worktree"]["root_entries"]["unexpected"] == 0 and
                     resources["worktree"]["root_entries"]["local_only"] == 0,
                     "Unexpected root layout in isolated clean clone")
