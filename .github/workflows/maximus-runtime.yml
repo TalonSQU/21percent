@@ -131,7 +131,9 @@ jobs:
       - name: Test historical U06 origin for content rollout
         run: python3 -m unittest discover -s scripts -p test_maximus_event_u06_origin.py -v
       - name: Test offline first event delta evidence
-        run: python3 -m unittest discover -s scripts -p test_maximus_event_delta.py -v
+        run: |
+          python3 -m unittest discover -s scripts -p test_maximus_event_delta.py -v
+          python3 -m unittest discover -s scripts -p test_maximus_event_admission.py -v
       - name: Test offline migration evidence
         run: python3 -m unittest discover -s scripts -p test_maximus_module_migration.py -v
       - name: Rebuild accepted source and repeat exact migration candidate without cloud access

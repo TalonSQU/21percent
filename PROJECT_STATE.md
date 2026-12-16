@@ -19,13 +19,16 @@
 | #248 | WAITING | После #211: проверенные публичные проекты, компактный блок, static/JS parity и визуальная проверка |
 | #249 | WAITING | Приватные агрегированные метрики без новых трекеров до правовой и технической проверки |
 | #253 | DONE | 0.2.24 `da98e1ae0e3eba163f810be19ef77afe8de73f71`, exact CI/Pages/maintenance/tag PASS |
-| #252 / #254 | REVIEW | 0.2.25 merged `eab47bb3ab28fa13dd4b2cf79d9c0e998a435166`; PR CI 4/4 PASS; 16 workflow blobs идентичны #252; Dependabot сам закрыл #252 и удалил ветку. Main/tag отдельно |
-| #255 | REVIEW | 0.2.26 candidate: restricted staging transport, synthetic fixtures, no provider calls; protected caller ещё требуется |
+| #252 / #254 | DONE | 0.2.25 exact main/tag/Pages/maintenance PASS; Dependabot auto-closed, 16 workflow blobs identical |
+
+| #255 | DONE | 0.2.26 exact main/tag/Pages/maintenance PASS, restricted transport |
+| #256 | REVIEW | 0.2.27 merged `85be9b016272ad0d59d42598c853d7425e728722`; actual read-only preparation 49782543403 SUCCESS, artifact 16992471109 independently rehashed; main/tag separately |
+| #257 | REVIEW | 0.2.28 candidate: exact pair + protected staging admission, workflow and tests; current registry unchanged, no dispatch until content release and owner approval |
 
 ### Следующие действия
 
 1. #251/#253 merged, exact main CI/Pages/maintenance/tag PASS; registry и production Worker не изменены.
-2. #254 merged, #252 auto-closed: exact main CI/tag, #255 синхронизирован, exact CI до интеграции 0.2.26.
+2. #254/#252/#255 DONE. #256 merged, actual read-only preparation PASS; exact main/tag separately. #257 проверить на актуальной базе, не запускать stage до согласованного content release.
 3. #236: повторно проверить владельческую заявку, ZIP/receipt или новый проверенный источник. Старые артефакты имеют сроки хранения; постоянный CI от них не зависит. Исторический source run 49546373921, build 49547353154, runtime 49595181069; точные digest и границы в [MAXIMUS_CONTENT_UPDATE.md](docs/MAXIMUS_CONTENT_UPDATE.md). До записи Worker нужен отдельный protected caller/transport, отдельные approvals, exact candidate CI/tag/build, previous-deployment guard, no retry и независимый readback. Не использовать one-shot migration workflows.
 4. После #211 переходить к #248/#206/#249; не закрывать незавершённые критерии.
 
