@@ -121,3 +121,114 @@ class EventStageTests(unittest.TestCase):
                 with self.assertRaises(Refuse):
                     invoke()
                 self.assertEqual(len(writes), 1)
+
+
+class EventTransportTests(unittest.TestCase):
+    setUp = EventStageTests.setUp
+
+    def fixture(self, *, extra=False, moved=False, uncertain=False,
+                old_ack=False, bad_webhook=False, no_admission=False):
+        import json
+        from io import BytesIO
+        from urllib.error import URLError
+        from maximus_activate import DEPLOYMENTS
+        from maximus_deploy import WORKER
+        from maximus_event_transport import EventStagingCloudflare, LIST, ACTIVE
+        posts, gets = [], []
+        ids = set(BASE_IDS) | ({NEW} if extra else set())
+        deployment = {"id": NEW if moved else RESTORATION_DEPLOYMENT,
+                      "source": "api", "strategy": "percentage",
+                      "created_on": RESTORATION_WINDOW[0],
+                      "versions": [{"version_id": RESTORED_VERSION, "percentage": 100}]}
+
+        def reply(value, **metadata):
+            return BytesIO(json.dumps({"success": True, "result": value, **metadata}).encode())
+
+        class Opener:
+            def open(self, request, timeout):
+                path = request.full_url.split("/workers/", 1)[1]
+                if request.get_method() == "POST":
+                    posts.append((path, json.loads(request.data)))
+                    ids.add(NEW)
+                    if uncertain:
+                        raise URLError("synthetic transport uncertainty")
+                    return reply({"id": RESTORED_VERSION if old_ack else NEW,
+                                  "private": "synthetic-secret"})
+                gets.append(path)
+                if path == LIST:
+                    return reply([{"id": uid, "created_on": CREATED if uid == NEW
+                                   else STAGE_WINDOW[0]} for uid in sorted(ids)],
+                                 result_info={"page": 1, "total_count": len(ids)})
+                if path == ACTIVE:
+                    return reply(active())
+                if path == VERSIONS + NEW + "?include=modules":
+                    return reply(candidate())
+                if path == DEPLOYMENTS + "?per_page=1":
+                    return reply({"deployments": [deployment]})
+                if path == DEPLOYMENTS + "/" + RESTORATION_DEPLOYMENT:
+                    return reply(deployment)
+                if path == "subdomain":
+                    return reply({"subdomain": "malyshev-lex"})
+                if path.startswith("workers?page="):
+                    return reply([{"name": WORKER}], result_info={"page": 1, "total_count": 1})
+                if path == "scripts/" + WORKER + "/settings":
+                    return reply(active())
+                if path == "scripts/" + WORKER + "/subdomain":
+                    return reply({"enabled": True, "previews_enabled": False})
+                raise AssertionError("unexpected path")
+
+        gate = lambda: not no_admission
+        telegram = lambda: registered() | ({"url": ""} if bad_webhook else {})
+        cf = EventStagingCloudflare("a"*32, "synthetic-token", DATA, NEW_DATA,
+                                    gate, telegram)
+        cf.opener = Opener()
+        return cf, posts, gets, gate, telegram
+
+    def test_exact_wire_and_readback(self):
+        cf, posts, gets, gate, telegram = self.fixture()
+        result = stage_event_once(cf.read, cf.create_version, telegram, gate, DATA, NEW_DATA)
+        self.assertEqual(result["status"], "EVENT_STAGE_VERIFIED")
+        expected = event_payload(active(), DATA, NEW_DATA)
+        del expected["deploy"]
+        self.assertEqual(posts, [(VERSIONS.rstrip("/") + "?deploy=false", expected)])
+        self.assertIn(VERSIONS + NEW + "?include=modules", gets)
+        self.assertFalse(result["deployment_authorized"])
+        with self.assertRaises(Refuse):
+            cf.create_version(VERSIONS.rstrip("/"), event_payload(active(), DATA, NEW_DATA))
+        self.assertEqual(len(posts), 1)
+
+    def test_unapproved_reads_and_payloads(self):
+        cf, posts, gets, _, _ = self.fixture()
+        for path in (VERSIONS + NEW + "?include=modules",
+                     VERSIONS + "latest?include=modules", "scripts/other/settings",
+                     "workers?page=101&per_page=100&order_by=name&order=asc"):
+            with self.assertRaises(Refuse):
+                cf.read(path)
+        self.assertEqual(gets, [])
+        payload = event_payload(active(), DATA, NEW_DATA)
+        for wrong in (payload | {"deploy": True}, payload | {"migrations": {}},
+                      payload | {"bindings": []}):
+            with self.assertRaises(Refuse):
+                cf.create_version(VERSIONS.rstrip("/"), wrong)
+        with self.assertRaises(Refuse):
+            cf.create_version(VERSIONS.rstrip("/") + "?deploy=true", payload)
+        self.assertEqual(posts, [])
+
+    def test_prewrite_guards(self):
+        for option in ("extra", "moved", "bad_webhook", "no_admission"):
+            with self.subTest(option=option):
+                cf, posts, _, _, _ = self.fixture(**{option: True})
+                with self.assertRaises(Refuse):
+                    cf.create_version(VERSIONS.rstrip("/"), event_payload(active(), DATA, NEW_DATA))
+                self.assertEqual(posts, [])
+
+    def test_uncertain_or_old_ack_never_retried(self):
+        for option in ("uncertain", "old_ack"):
+            with self.subTest(option=option):
+                cf, posts, _, _, _ = self.fixture(**{option: True})
+                for _ in range(2):
+                    with self.assertRaises(Refuse):
+                        cf.create_version(VERSIONS.rstrip("/"), event_payload(active(), DATA, NEW_DATA))
+                self.assertEqual(len(posts), 1)
+                with self.assertRaises(Refuse):
+                    cf.read(VERSIONS + NEW + "?include=modules")
