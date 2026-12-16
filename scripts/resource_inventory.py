@@ -16,6 +16,47 @@ CATEGORIES = ("tracked", "local_private", "cache", "visual_artifacts", "other")
 MAX_ENTRIES = 100_000
 MAX_SECONDS = 10
 
+# Canonical tracked root contract; change only for reviewed architecture needs.
+ROOT_FILES = frozenset({
+    ".gitattributes", ".gitignore", "AGENTS.md", "CHANGELOG.md",
+    "CODE_OF_CONDUCT.md", "CONTRIBUTING.md", "PROJECT_STATE.md", "README.md",
+    "ROADMAP.md", "SECURITY.md", "VERSION", "package-lock.json", "package.json",
+    "wrangler.jsonc",
+})
+ROOT_DIRS = frozenset({
+    ".github", "assets", "benchmarks", "bot", "design", "docs", "events",
+    "practice", "projects", "releases", "reports", "research", "scripts",
+})
+# Local-only exceptions are not permission to track or delete anything.
+LOCAL_DIRS = frozenset({"local", "private", ".cache", "__pycache__", "visual-qa",
+                        "node_modules", ".wrangler", ".idea", ".vscode"})
+LOCAL_FILES = frozenset({".env", ".dev.vars", ".DS_Store", "Thumbs.db"})
+
+
+def tracked_root_violations(paths):
+    """Count paths outside the canonical layout, including tracked local exceptions."""
+    return sum(1 for path in set(paths) if not (
+        path.partition("/")[0] in ROOT_DIRS if "/" in path else path in ROOT_FILES
+    ))
+
+
+def root_entry_kind(name, info):
+    """Classify one immediate root entry without opening it or emitting its name."""
+    if is_link(info):
+        return "unexpected"
+    if stat.S_ISDIR(info.st_mode):
+        if name in ROOT_DIRS:
+            return "canonical"
+        if name in LOCAL_DIRS:
+            return "local_only"
+    elif stat.S_ISREG(info.st_mode):
+        if name in ROOT_FILES:
+            return "canonical"
+        if (name in LOCAL_FILES or name.startswith(".dev.vars.")
+                or (name.startswith(".env.") and name != ".env.example")):
+            return "local_only"
+    return "unexpected"
+
 
 def is_link(info):
     return stat.S_ISLNK(info.st_mode) or bool(
@@ -40,7 +81,8 @@ def scan(root, tracked, max_entries=MAX_ENTRIES, max_seconds=MAX_SECONDS):
     deadline = time.monotonic() + max_seconds
     counts = {name: {"files": 0, "logical_bytes": 0} for name in CATEGORIES}
     result = {"categories": counts, "entries": 0, "skipped_links": 0,
-              "skipped_special": 0, "errors": 0, "limit_reached": False}
+              "skipped_special": 0, "errors": 0, "limit_reached": False,
+              "root_entries": {"canonical": 0, "local_only": 0, "unexpected": 0}}
     stack = [(Path(root), "")]
     while stack and not result["limit_reached"]:
         directory, prefix = stack.pop()
@@ -60,6 +102,8 @@ def scan(root, tracked, max_entries=MAX_ENTRIES, max_seconds=MAX_SECONDS):
                     relative = prefix + entry.name
                     try:
                         info = entry.stat(follow_symlinks=False)
+                        if not prefix:
+                            result["root_entries"][root_entry_kind(entry.name, info)] += 1
                         if is_link(info):
                             result["skipped_links"] += 1
                         elif stat.S_ISDIR(info.st_mode):
@@ -104,6 +148,7 @@ def inventory(root):
     return {"schema": 1, "head": state["head"], "version": state["version"],
             "head_blobs": len(blobs), "head_blob_bytes": sum(blobs),
             "index_paths": len(tracked), "worktrees": state["worktrees"],
+            "tracked_root_violations": tracked_root_violations(tracked),
             "git_objects": objects, "git_size_unit": "KiB",
             "worktree": working, "disk_total_bytes": disk.total,
             "disk_free_bytes": disk.free}

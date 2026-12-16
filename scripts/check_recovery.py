@@ -54,6 +54,10 @@ def main():
             resources = json.loads(run(fresh, sys.executable, "-B", "scripts/resource_inventory.py"))
             require(resources["head"] == restored["head"] and resources["worktree"]["complete"],
                     "Resource inventory incomplete")
+            require(resources["tracked_root_violations"] == 0 and
+                    resources["worktree"]["root_entries"]["unexpected"] == 0 and
+                    resources["worktree"]["root_entries"]["local_only"] == 0,
+                    "Unexpected root layout in isolated clean clone")
             require(git(fresh, "status", "--porcelain=v1", "-z") == b"", "Restore changed checkout")
             evidence = {"schema": 1, "status": "PASS", "head": restored["head"],
                         "version": restored["version"], "goal": goals[0],
