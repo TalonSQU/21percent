@@ -1,0 +1,92 @@
+name: Club outcome 236 preparation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/event-outcome-236-prepare.yml'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: club-outcome-236-prepare
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+    steps:
+      - name: Require trusted owner and exact main
+        env:
+          OWNER: ${{ github.repository_owner }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = TalonSQU/21percent
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_ACTOR" = "$OWNER"
+          test "$TRIGGERING_ACTOR" = "$OWNER"
+          test "$GITHUB_SHA" = "$GITHUB_WORKFLOW_SHA"
+      - name: Checkout trusted source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Setup pinned Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.24.0'
+          package-manager-cache: false
+      - name: Download original and independently refresh owner source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(cat VERSION)" = 0.2.27
+          test "$(node --version)" = v22.24.0
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir "$RUNNER_TEMP/outcome-236"
+          python3 scripts/event_outcome_prepare.py --download \
+            --issue 236 --run 49254653707 --artifact 16734583258 \
+            --sha256 ef3ec42f4fe5c5d6f8fd0e93378e400e64ef01d412595e2f1ada9f1a17e85c34 \
+            --base-sha 8feb2f0b22b01021a4f36599bf7335c2f3ff45c8 \
+            --current-sha "$GITHUB_SHA" --tool-sha "$GITHUB_SHA" \
+            --output "$RUNNER_TEMP/outcome-236/candidate.json"
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          p = Path(os.environ["RUNNER_TEMP"]) / "outcome-236/candidate.json"
+          result = json.loads(p.read_bytes())
+          def digest(key):
+              return hashlib.sha256(result[key].encode("utf-8")).hexdigest()
+          if (result["status"] != "OUTCOME_CANDIDATE_PREPARED"
+                  or result["source"]["current_sha"] != os.environ["GITHUB_SHA"]
+                  or result["source"]["source_sha256"] != "8dbaed4e58de97d37c1bb59287f0776678ed64460bd791b6a60c76789352fa1b"
+                  or result["publication"]["candidateEventsSha256"] != digest("registryText")
+                  or digest("registryText") != "428ba4219c92076d6c4c640831e97727410dcf0aad75009dbbca2ac1fba65b5c"
+                  or result["publication"]["candidateIndexSha256"] != digest("index")
+                  or result["publication_authorized"] is not False
+                  or result["deployment_authorized"] is not False):
+              raise SystemExit("OUTCOME_236_PREPARATION_REFUSED")
+          print("OUTCOME_236_PREPARED", json.dumps({
+              "base_sha": os.environ["GITHUB_SHA"],
+              "registry_sha256": digest("registryText"),
+              "index_sha256": digest("index"),
+              "candidate_sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
+              "publication_authorized": False,
+              "deployment_authorized": False}, sort_keys=True))
+          PY
+      - name: Transfer exact prepared candidate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: club-outcome-236-prepared
+          path: ${{ runner.temp }}/outcome-236/candidate.json
+          if-no-files-found: error
+          retention-days: 7

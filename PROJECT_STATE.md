@@ -19,12 +19,15 @@
 | #248 | WAITING | После #211: проверенные публичные проекты, компактный блок, static/JS parity и визуальная проверка |
 | #249 | WAITING | Приватные агрегированные метрики без новых трекеров до правовой и технической проверки |
 | #253 | DONE | 0.2.24 `da98e1ae0e3eba163f810be19ef77afe8de73f71`, exact CI/Pages/maintenance/tag PASS |
-| #252 / #254 | REVIEW | 0.2.25 candidate: exact 16 workflow blobs from #252, retention QA, исключение отдельного журнала; закрыть #252 только после проверки main и идентичности blobs |
+| #252 / #254 | DONE | 0.2.25 exact main/tag/Pages/maintenance PASS; Dependabot auto-closed, 16 workflow blobs identical |
+
+| #255 | REVIEW | 0.2.26 merged `8fd3cdc7073a05c1b54e8492740195d7fbdffbac`, exact PR CI 3/3 PASS; main/tag pending |
+| #256 | REVIEW | 0.2.27 candidate: read-only source download and bounded #236 preparation; no provider credentials or publication |
 
 ### Следующие действия
 
 1. #251/#253 merged, exact main CI/Pages/maintenance/tag PASS; registry и production Worker не изменены.
-2. #254/#252: единый кандидат 0.2.25, повторить exact CI, проверить main/tag и эквивалентность pins, затем закрыть дубликат #252.
+2. #254/#252 DONE. #255 merged, exact 0.2.26 main CI/tag; #256 синхронизирован, повторный CI; после merge проверить read-only preparation.
 3. #236: повторно проверить владельческую заявку, ZIP/receipt или новый проверенный источник. Старые артефакты имеют сроки хранения; постоянный CI от них не зависит. Исторический source run 49546373921, build 49547353154, runtime 49595181069; точные digest и границы в [MAXIMUS_CONTENT_UPDATE.md](docs/MAXIMUS_CONTENT_UPDATE.md). До записи Worker нужен отдельный protected caller/transport, отдельные approvals, exact candidate CI/tag/build, previous-deployment guard, no retry и независимый readback. Не использовать one-shot migration workflows.
 4. После #211 переходить к #248/#206/#249; не закрывать незавершённые критерии.
 
