@@ -153,5 +153,46 @@ class EventDeltaTests(unittest.TestCase):
                 release_profile(changed, folder, self.command)
 
 
+
+    def test_exact_stage_artifact_preparation(self):
+        from contextlib import ExitStack
+        from maximus_event_artifact import prepare_pair, read_pair
+        from maximus_deploy import Refuse
+        dirs = [self.root / name for name in ("old", "new", "repeat")]
+        for folder, data in zip(dirs, (b"old", b"new", b"new")):
+            folder.mkdir()
+            (folder / "worker.js").write_bytes(data)
+        pins = {"RELEASE_BASE": self.base, "RELEASE_EVENTS": digest(AFTER),
+                "RELEASE_MODULE": digest(b"new"), "RELEASE_BYTES": 3,
+                "MIGRATION_DIGEST": digest(b"old"), "MIGRATION_BYTES": 3}
+        with ExitStack() as stack:
+            for mod in ("maximus_event_delta", "maximus_event_artifact"):
+                for key, value in pins.items():
+                    stack.enter_context(patch(mod + "." + key, value))
+            stack.enter_context(patch("maximus_event_delta.RELEASE_BASE_EVENTS", digest(BEFORE)))
+            stack.enter_context(patch("maximus_event_artifact.FILES", {
+                "restored-module.bin": (digest(b"old"), 3),
+                "event-module.bin": (digest(b"new"), 3)}))
+            output = self.root / "artifact"
+            self.assertEqual(prepare_pair(self.target, *dirs, output, self.command),
+                             (b"old", b"new"))
+            self.assertEqual(read_pair(output), (b"old", b"new"))
+            with self.assertRaises(FileExistsError):
+                prepare_pair(self.target, *dirs, output, self.command)
+            with self.assertRaises(Refuse):
+                prepare_pair(self.target, *dirs, dirs[0] / "nested", self.command)
+            self.assertFalse((dirs[0] / "nested").exists())
+            (output / "extra").write_bytes(b"x")
+            with self.assertRaises(Refuse):
+                read_pair(output)
+            (output / "extra").unlink()
+            (output / "event-module.bin").write_bytes(b"bad")
+            with self.assertRaises(Refuse):
+                read_pair(output)
+            (dirs[2] / "worker.js").write_bytes(b"bad")
+            with self.assertRaises(ScopeError):
+                prepare_pair(self.target, *dirs, self.root / "refused", self.command)
+            self.assertFalse((self.root / "refused").exists())
+
 if __name__ == "__main__":
     unittest.main()
