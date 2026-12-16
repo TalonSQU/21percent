@@ -302,3 +302,5 @@ TD-PORTAL-001, TD-PORTAL-002 и TD-PORTAL-003: закрыты по резуль�
 0.2.28 — #257: точная offline-пара модулей и защищённый staging caller первого content update; actual #236 preparation 49782543403 SUCCESS. Registry/production unchanged; отдельный activation caller и content release ещё требуются.
 
 0.2.29 — защищённые activation/rollback callers первого content update; exact same-SHA origin, отдельные approvals, независимый readback. Registry/production unchanged; candidate CI required.
+
+0.2.30 — кандидат публикации подтверждённого итога #236: exact registry/HTML и версия; live stage/activation/owner acceptance отдельно, C02/C04/E03/E04 не считать завершёнными до доказательств.
