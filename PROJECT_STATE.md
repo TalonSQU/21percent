@@ -23,12 +23,13 @@
 
 | #255 | DONE | 0.2.26 exact main/tag/Pages/maintenance PASS, restricted transport |
 | #256 | REVIEW | 0.2.27 merged `85be9b016272ad0d59d42598c853d7425e728722`; actual read-only preparation 49782543403 SUCCESS, artifact 16992471109 independently rehashed; main/tag separately |
-| #257 | REVIEW | 0.2.28 candidate: exact pair + protected staging admission, workflow and tests; current registry unchanged, no dispatch until content release and owner approval |
+| #257 | DONE | 0.2.28 main `cfcafeb23e6383810b33fe6445b1c6b51b31a42c`, exact CI/tag/maintenance PASS; registry unchanged |
+| 0.2.29 | REVIEW | Защищённые activation/rollback callers, exact same-SHA origin; PR CI pending; content release ещё не выполнен |
 
 ### Следующие действия
 
 1. #251/#253 merged, exact main CI/Pages/maintenance/tag PASS; registry и production Worker не изменены.
-2. #254/#252/#255 DONE. #256 merged, actual read-only preparation PASS; exact main/tag separately. #257 проверить на актуальной базе, не запускать stage до согласованного content release.
+2. #254/#252/#255 DONE. #256 merged, actual read-only preparation PASS; exact main/tag separately. #257 DONE; не запускать stage/activation/rollback до согласованного content release и успешного exact CI/tag.
 3. #236: повторно проверить владельческую заявку, ZIP/receipt или новый проверенный источник. Старые артефакты имеют сроки хранения; постоянный CI от них не зависит. Исторический source run 49546373921, build 49547353154, runtime 49595181069; точные digest и границы в [MAXIMUS_CONTENT_UPDATE.md](docs/MAXIMUS_CONTENT_UPDATE.md). До записи Worker нужен отдельный protected caller/transport, отдельные approvals, exact candidate CI/tag/build, previous-deployment guard, no retry и независимый readback. Не использовать one-shot migration workflows.
 4. После #211 переходить к #248/#206/#249; не закрывать незавершённые критерии.
 

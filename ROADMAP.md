@@ -300,3 +300,5 @@ TD-PORTAL-001, TD-PORTAL-002 и TD-PORTAL-003: закрыты по резуль�
 0.2.27 — #256: ограниченное автоматическое получение owner source ZIP и read-only подготовка #236 при интеграции; без публикации или облачной записи, сроки исторического receipt проверяются явно.
 
 0.2.28 — #257: точная offline-пара модулей и защищённый staging caller первого content update; actual #236 preparation 49782543403 SUCCESS. Registry/production unchanged; отдельный activation caller и content release ещё требуются.
+
+0.2.29 — защищённые activation/rollback callers первого content update; exact same-SHA origin, отдельные approvals, независимый readback. Registry/production unchanged; candidate CI required.

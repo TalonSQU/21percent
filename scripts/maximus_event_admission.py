@@ -21,6 +21,11 @@ from repository_maintenance import api, git
 WORKFLOW = "maximus-event-236-stage.yml"
 ENVIRONMENT = "maximus-migration-stage"
 CONFIRMATION = "STAGE_MAXIMUS_EVENT_236_ONCE"
+PROFILES = {
+    "stage": (WORKFLOW, ENVIRONMENT, CONFIRMATION),
+    "activate": ("maximus-event-236-activate.yml", "maximus-production", "ACTIVATE_MAXIMUS_EVENT_236_ONCE"),
+    "rollback": ("maximus-event-236-rollback.yml", "maximus-production", "ROLLBACK_MAXIMUS_EVENT_236_ONCE"),
+}
 PREPARED_BASE = "85be9b016272ad0d59d42598c853d7425e728722"
 PREPARED_VERSION = "0.2.27"
 PREPARED_HTML = "f85f29babb8e5f4a7e2309e18af8ce6bb4d6219fa4f8af01d8eb823ed438332b"
@@ -137,8 +142,10 @@ def verify_published_source(sha, version, data, request=api, command=git_bytes,
 
 def admission(env, *, approved=False, request=api, command=git, ci=check_context,
               origin=verify_u06_origin, source=verify_published_source,
-              download=download_archive, checkout=check_checkout, clock=now_utc):
+              download=download_archive, checkout=check_checkout, clock=now_utc, mode="stage"):
     """Expensive exact source/origin check once, live boundary on every call."""
+    require(mode in PROFILES, "EVENT_STAGE_PROFILE_REQUIRED")
+    workflow, environment, confirmation = PROFILES[mode]
     sha, rid = env.get("EXPECTED_SHA", ""), env.get("GITHUB_RUN_ID", "")
     require(isinstance(sha, str) and SHA.fullmatch(sha)
             and isinstance(rid, str) and re.fullmatch(r"[1-9][0-9]{0,19}", rid)
@@ -146,9 +153,9 @@ def admission(env, *, approved=False, request=api, command=git, ci=check_context
             and env.get("GITHUB_REF") == "refs/heads/main"
             and env.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
             and env.get("GITHUB_SHA") == env.get("GITHUB_WORKFLOW_SHA") == sha
-            and env.get("GITHUB_WORKFLOW_REF") == REPO + "/.github/workflows/" + WORKFLOW + "@refs/heads/main"
+            and env.get("GITHUB_WORKFLOW_REF") == REPO + "/.github/workflows/" + workflow + "@refs/heads/main"
             and env.get("GITHUB_RUN_ATTEMPT") == env.get("GITHUB_RUN_NUMBER") == "1"
-            and env.get("EVENT_CONFIRMATION") == CONFIRMATION
+            and env.get("EVENT_CONFIRMATION") == confirmation
             and command("rev-parse", "HEAD") == sha, "EVENT_STAGE_TRUSTED_WORKFLOW_REQUIRED")
     version = command("show", sha + ":VERSION")
     require(re.fullmatch(r"0\.2\.[0-9]{1,2}", version) and int(version.split(".")[-1]) > 27,
@@ -156,14 +163,14 @@ def admission(env, *, approved=False, request=api, command=git, ci=check_context
     checkout(sha)
     rid = int(rid)
     owner = request("").get("owner") or {}
-    wf = request("actions/workflows/" + WORKFLOW)
+    wf = request("actions/workflows/" + workflow)
     wid = wf.get("id")
     require(type(wid) is int and wid > 0 and wf.get("state") == "active"
-            and wf.get("path") == ".github/workflows/" + WORKFLOW, "EVENT_STAGE_WORKFLOW_REQUIRED")
+            and wf.get("path") == ".github/workflows/" + workflow, "EVENT_STAGE_WORKFLOW_REQUIRED")
 
     def boundary():
         run = request("actions/runs/" + str(rid))
-        require(owner_run(run, sha, WORKFLOW, owner) and run.get("id") == rid
+        require(owner_run(run, sha, workflow, owner) and run.get("id") == rid
                 and run.get("workflow_id") == wid, "EVENT_STAGE_OWNER_RUN_REQUIRED")
         history = request("actions/workflows/" + str(wid) + "/runs", per_page=100)
         rows = history.get("workflow_runs")
@@ -171,9 +178,13 @@ def admission(env, *, approved=False, request=api, command=git, ci=check_context
                 and len(rows) == 1 and rows[0].get("id") == rid, "EVENT_STAGE_HISTORY_REQUIRED")
         exact_tag(version, sha, request)
         exact_tag(PREPARED_VERSION, PREPARED_BASE, request)
-        environment_id = verify_environment(owner, request, environment=ENVIRONMENT)
+        environment_id = verify_environment(owner, request, environment=environment)
         if approved:
-            verify_approval(rid, owner, environment_id, request, environment=ENVIRONMENT)
+            verify_approval(rid, owner, environment_id, request, environment=environment)
+        if mode == "rollback":
+            require(request("branches/main").get("commit", {}).get("sha") == sha,
+                    "EVENT_STAGE_MAIN_MOVED")
+            return True
         return source_boundary(sha, owner, request, clock)
 
     boundary()
@@ -184,8 +195,11 @@ def admission(env, *, approved=False, request=api, command=git, ci=check_context
     require(proof.get("status") == "EVENT_U06_ORIGIN_VERIFIED"
             and proof.get("historical_workflow_verified") is True
             and proof.get("deployment_authorized") is False, "EVENT_STAGE_U06_REQUIRED")
-    data = download(SOURCE_RECEIPT, env.get("GH_TOKEN", ""))
-    require(source(sha, version, data, request) is True, "EVENT_STAGE_SOURCE_REQUIRED")
+    # Rollback must not depend on a still-open issue or expiring source ZIP.
+    # Its separate caller verifies successful same-SHA stage and activation runs.
+    if mode != "rollback":
+        data = download(SOURCE_RECEIPT, env.get("GH_TOKEN", ""))
+        require(source(sha, version, data, request) is True, "EVENT_STAGE_SOURCE_REQUIRED")
     checkout(sha)
     boundary()
     return boundary
