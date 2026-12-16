@@ -11,8 +11,15 @@ const config=JSON.parse(await readFile(new URL('../wrangler.jsonc',import.meta.u
 const token='000000:TEST_ONLY_NOT_A_REAL_TELEGRAM_TOKEN_000000';
 const secret='test_only_webhook_secret_never_production_12345';
 const endpoint='http://localhost/telegram';
-const expectedOld='b1dc907289a86e99d3b366801426d327a9fe8e5c144131e8cf5e6cd697f49d06';
-const expectedNew='33d87ab13087e8eee0e4c18ecdc2289f7290f166aa4971036edd6086788f3366';
+// A profile is a fixed reviewed pair, never arbitrary caller-supplied digests.
+// The historical migration test retains the same default and exact pins.
+const profiles=new Map([
+ ['migration',{old:'b1dc907289a86e99d3b366801426d327a9fe8e5c144131e8cf5e6cd697f49d06',oldSize:61947,new:'33d87ab13087e8eee0e4c18ecdc2289f7290f166aa4971036edd6086788f3366',newSize:48371}],
+ ['event-236',{old:'33d87ab13087e8eee0e4c18ecdc2289f7290f166aa4971036edd6086788f3366',oldSize:48371,new:'55ee656040c497be5da80f24b94ddd766f51ccb66412cf909f6a91a6613c4352',newSize:49137}]
+]);
+const profileName=process.env.MAXIMUS_TRANSITION_PROFILE??'migration';
+assert.ok(profiles.has(profileName),'unknown reviewed transition profile');
+const {old:expectedOld,oldSize,new:expectedNew,newSize}=profiles.get(profileName);
 
 async function exactBundle(directory,digest,size){
  assert.ok(directory,'explicit offline bundle directory required');
@@ -28,9 +35,9 @@ async function exactBundle(directory,digest,size){
 }
 const update=id=>({update_id:id,message:{chat:{id:123,type:'private'},from:{is_bot:false},text:'/start',entities:[{type:'bot_command',offset:0,length:6}]}});
 
-test('Accepted Worker → migration candidate → accepted Worker preserves delivery claims on one SQLite store',async()=>{
- const old=await exactBundle(process.env.MAXIMUS_OLD_BUNDLE_DIR,expectedOld,61947);
- const next=await exactBundle(process.env.MAXIMUS_NEW_BUNDLE_DIR,expectedNew,48371);
+test('Reviewed old Worker → candidate → old Worker preserves delivery claims on one SQLite store',async()=>{
+ const old=await exactBundle(process.env.MAXIMUS_OLD_BUNDLE_DIR,expectedOld,oldSize);
+ const next=await exactBundle(process.env.MAXIMUS_NEW_BUNDLE_DIR,expectedNew,newSize);
  assert.notEqual(old.root,next.root);
  assert.equal(config.durable_objects.bindings.length,1);
  assert.equal(config.durable_objects.bindings[0].name,'DELIVERY');
@@ -92,7 +99,7 @@ test('Accepted Worker → migration candidate → accepted Worker preserves deli
    assert.deepEqual(reply.reply_markup.inline_keyboard[1][0],{text:'Лента клуба',web_app:{url:'https://talonsqu.github.io/21percent/?view=feed'}});
   }
   console.log('MAXIMUS_LEDGER_TRANSITION '+JSON.stringify({
-   status:'OFFLINE_TRANSITION_VERIFIED',accepted_sha256:expectedOld,candidate_sha256:expectedNew,
+   status:'OFFLINE_TRANSITION_VERIFIED',profile:profileName,accepted_sha256:expectedOld,candidate_sha256:expectedNew,
    attempted_sends_by_phase:counts,duplicate_attempts:0,unexpected_outbound:unexpected,
    shared_test_store:true,production_verified:false,deployment_authorized:false}));
  }finally{

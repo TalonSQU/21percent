@@ -26,7 +26,7 @@
 | R02.2 | Каталог и лента исследований | DONE | Общий реестр, универсальная навигация и формат; ограничение трёх записей снято в FEED-01 |
 | FEED-01 | Единая лента мероприятий и лекций | DONE | #203 закрыта; 0.1.84, хронология, генерация, быстрый вход, CI, публикация и владельческая приёмка |
 | EVENTS-01 | Управление мероприятиями | IN_PROGRESS | #206; E01–E04 интегрированы, E05 живые формы и приёмка |
-| MAXIMUS-CLOUD-01 | Независимый облачный webhook | IN_PROGRESS | #211; первая облачная версия активирована, stage 49076628974/activation 49078588904/acceptance 49080462297 PASS; владелец 8/8, PC-off, scope/privacy и RF без VPN подтверждены отдельно. C02 универсальный rollout, C04 live rollback после регистрации остаются открытыми. |
+| MAXIMUS-CLOUD-01 | Независимый облачный webhook | IN_PROGRESS | #211; U06 read-only acceptance 49733404368 SUCCESS, PC-off/Telegram owner attestation PASS; RF_NO_VPN_NOT_VERIFIED. C02 content rollout и остаточные C04 открыты. |
 | RELEASE-020 | Выпуск 0.2.0 | DONE | #223 закрыта; immutable/latest 480181940, exact tag; 0.2.1 main CI/maintenance 49156524507 и оба historical release readback PASS. |
 | MAXIMUS-U01 | Offline допуск области изменений | IN_PROGRESS | #211; кандидат 0.2.2 проверяет точные Git inputs, защищённые файлы и версию; semantic provenance и bundle evidence отдельно. |
 | R03 | Практикум | IN_PROGRESS | Стартовые кейсы и расширяемый набор задач |
@@ -287,3 +287,8 @@ TD-PORTAL-001, TD-PORTAL-002 и TD-PORTAL-003: закрыты по резуль�
 0.2.21 candidate — U06 read-only acceptance contract: independently reviewed three deployment IDs and write windows, >=300s after restoration, repeated exact current state and invalid-update probe, explicit owner Telegram/PC-off and network attestation. Protected caller and actual result still required. No cloud writes. HOLD until verified restoration; #206/#236 unchanged.
 
 0.2.22 — #211: защищённая итоговая read-only приёмка U06, фактическое происхождение возврата, отдельный owner review, повторная сборка и сравнение точных байтов, read-only Cloudflare/Telegram, безопасная проба некорректного запроса, реальная приёмка при выключенном ПК и статус доступа из РФ. Не закрывать #211 до фактического подтверждения; #236/#248 отдельно после него.
+
+
+0.2.23 — #251/#211/#236: восстановлены offline-контракты content delta и постоянный runtime release profile, не зависящий от VERSION. U06 run 49733404368 SUCCESS на 0.2.22. Registry и production Worker не изменены; новый exact CI, main/tag и защищённый content rollout проверяются отдельно.
+
+0.2.24 — #253: контроль корня и indexed ignore policy в существующих quality/recovery/inventory. Накопительный журнал [PROBLEMS_AND_SOLUTIONS](reports/PROBLEMS_AND_SOLUTIONS.md); без автоматического удаления или локальной приёмки.
