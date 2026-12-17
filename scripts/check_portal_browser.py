@@ -684,6 +684,12 @@ with tempfile.TemporaryDirectory() as tmp:
                     open_theme(theme)
                     dev.evaluate("document.querySelector('#signal-home-map [data-component=arena]').click(); true")
                     wait_for("location.pathname.endsWith('/universe/') && location.hash==='#component-arena' && document.getElementById('component-arena').open", "home map planned direction details")
+                    open_theme(theme, "projects")
+                    for width in (320,390,1440):
+                        dev.call("Emulation.setDeviceMetricsOverride",width=width,height=900,deviceScaleFactor=1,mobile=False)
+                        wait_for("""(()=>{const b=document.getElementById('author-projects'),grid=document.getElementById('project-grid');if(!b||!grid||b.parentElement.id!=='projects'||grid.contains(b)||!b.getClientRects().length)return false;const links=[...b.querySelectorAll('a')],r=b.getBoundingClientRect();return links.length===4&&links.every(a=>a.href.startsWith('https://github.com/TalonSQU')&&a.getBoundingClientRect().height>=44&&a.getBoundingClientRect().left>=r.left-1&&a.getBoundingClientRect().right<=r.right+1)&&document.documentElement.scrollWidth<=innerWidth+1;})()""","author portfolio layout "+theme+" "+str(width))
+                    dev.evaluate("document.querySelector('#author-projects a').focus(); true")
+                    wait_for("document.activeElement===document.querySelector('#author-projects a')","author portfolio keyboard focus "+theme)
                 dev.call("Emulation.clearDeviceMetricsOverride")
                 dev.evaluate("localStorage.removeItem('21percent.theme'); true")
                 print("PASS: opening scene, direct links and planned details in both themes at thirteen widths",flush=True)

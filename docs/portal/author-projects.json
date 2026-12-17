@@ -1,0 +1,17 @@
+[
+  {
+    "repo": "YAPLIX",
+    "title": "YAPLIX",
+    "description": "Создание браузерных игр по текстовому описанию с помощью ИИ."
+  },
+  {
+    "repo": "tinvest-devkit",
+    "title": "tinvest-devkit",
+    "description": "Python-инструментарий для чтения данных Т-Инвестиций, без торговых операций."
+  },
+  {
+    "repo": "TESSERA",
+    "title": "TESSERA",
+    "description": "Библиотека навыков AI-агентов для разработки, аудита и автоматизации."
+  }
+]
