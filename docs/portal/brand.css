@@ -1171,3 +1171,8 @@ body{background:radial-gradient(ellipse at 86% 0%,#A970FF12,transparent 46rem),v
 #research-feed .feed-year{font:500 11px/1.2 monospace;color:var(--muted)}
 @media(max-width:1050px){#research-feed .research-entry{grid-template-columns:76px minmax(0,1fr)}}
 @media(max-width:520px){#research-feed .research-entry{grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:start}#research-feed .feed-date{min-height:54px}#research-feed .feed-day{font-size:18px}#research-feed .research-entry .button{grid-column:1/-1;justify-self:stretch}}
+
+/* Author portfolio is separate from the club project grid. */
+.author-projects{margin-block-start:12px;overflow-wrap:anywhere}
+.author-projects ul{padding-inline-start:1.25rem;margin:0 0 8px}
+.author-projects .text-link{display:inline-flex;align-items:center;min-height:44px;max-width:100%;overflow-wrap:anywhere}
