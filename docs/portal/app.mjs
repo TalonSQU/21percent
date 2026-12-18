@@ -1,5 +1,6 @@
+import {createPracticeProgress} from './practice-progress.mjs';
 import {setupThemeToggle} from './theme-controls.mjs';
-import {VERSION,BASE,resources,projects,categoryNames,selectResources,researchPublications,recentResearch,practiceCalculators,calculatorHref,calculatorCountLabel,selectUpcomingEvent} from './content.mjs?v=0.2.34';
+import {VERSION,BASE,resources,projects,categoryNames,selectResources,researchPublications,recentResearch,practiceCalculators,calculatorHref,calculatorCountLabel,selectUpcomingEvent} from './content.mjs?v=0.2.36';
 import {realReturn,reserveCalc,compoundSavings,compareDeposit,annuityLoan,financialGoal,compareSavingsScenarios,checkExerciseAnswer} from './calculations.mjs';
 import {iconPath} from './icon-paths.mjs';
 // A Telegram WebView may supply its own fragment on launch. Use a single
@@ -235,7 +236,7 @@ bindCalc('scenario-form','scenario-error','scenario-result',()=>{
  const note=r.delta.balance===0?'Итоги равны. Сравните собственные средства и проценты.':(r.delta.balance>0?'Итог Б выше. ':'Итог А выше. ')+'Это не оценка выгодности: взносы и проценты различаются.';
  paintChart('scenario-chart',[['a',r.a.balance],['b',r.b.balance]],rub,note,'neutral');
 });
-// The answer form is independent of the financial calculator and has no storage or network.
+// The answer form is independent of the financial calculator; only completed exercise IDs are stored locally.
 // Clone one trusted static template; never interpret exercise data as HTML.
 function instantiateAnswerForm(attempt){
  let rows;
@@ -260,6 +261,22 @@ function instantiateAnswerForm(attempt){
  container.replaceChildren(...labels);
  return form;
 }
+let progressStorage;try{progressStorage=window.localStorage;}catch{}
+const practiceProgress=createPracticeProgress(practiceCalculators.map(item=>item.id),progressStorage);
+const progressPanel=el('div',undefined,'scenario-group');
+progressPanel.setAttribute('role','group');progressPanel.setAttribute('aria-label','Учебный прогресс');
+const progressLabel=el('p');progressLabel.setAttribute('role','status');
+const progressNext=el('a','Следующее упражнение','button secondary');
+const progressReset=el('button','Сбросить прогресс','button secondary');progressReset.type='button';
+function showPracticeProgress(){
+ const state=practiceProgress.snapshot();
+ progressLabel.textContent='Выполнено: '+state.count+' из '+state.total;
+ progressNext.hidden=!state.next;
+ if(state.next)progressNext.href='#'+state.next+'-title';else progressNext.removeAttribute('href');
+}
+progressReset.addEventListener('click',()=>{practiceProgress.reset();showPracticeProgress();});
+progressPanel.append(progressLabel,progressNext,progressReset);
+$('practice-index').after(progressPanel);showPracticeProgress();
 for(const attempt of document.querySelectorAll('#practice .exercise-attempt')){
  // Cached older HTML already contains the full form.
  const form=attempt.querySelector('form')||instantiateAnswerForm(attempt);
@@ -283,7 +300,7 @@ for(const attempt of document.querySelectorAll('#practice .exercise-attempt')){
   }
   if(invalid.length){report('invalid','Заполните все поля допустимыми числами с точностью до двух знаков после запятой.');invalid[0].focus();return;}
   if(wrong.length)report('retry','Верно: '+(fields.length-wrong.length)+' из '+fields.length+'. Проверьте: '+wrong.join('; ')+'.');
-  else report('correct','Верно: '+fields.length+' из '+fields.length+'. Все ответы совпали.');
+  else {report('correct','Верно: '+fields.length+' из '+fields.length+'. Все ответы совпали.');practiceProgress.complete(attempt.closest('[data-exercise]')?.dataset.exercise);showPracticeProgress();}
  });
  if(!form.isConnected)attempt.append(form);
  attempt.hidden=false;
