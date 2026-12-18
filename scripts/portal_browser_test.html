@@ -393,6 +393,11 @@ async function run(){
  const od=oframe.contentDocument,ow=oframe.contentWindow,o=id=>od.getElementById(id);
  for(let i=0;i<30&&od.body.dataset.oasisReady!=='true';i++)await tick();
  check(od.body.dataset.oasisReady==='true'&&!o('oasis-form').hidden,'OASIS initializes');
+ const quiz=o('oasis-check'),quizStatus=o('oasis-check-status');
+ check(!quiz.hidden,'OASIS quiz visible');quiz.requestSubmit();check(quizStatus.textContent==='Выберите ответ.','OASIS quiz empty');
+ quiz.querySelector('[value="always"]').click();quiz.requestSubmit();check(quizStatus.textContent.startsWith('Не всегда.'),'OASIS quiz incorrect');
+ quiz.querySelector('[value="depends"]').click();quiz.requestSubmit();check(quizStatus.textContent.startsWith('Верно.'),'OASIS quiz correct');
+ quiz.reset();check(!quiz.querySelector(':checked')&&!quizStatus.textContent,'OASIS quiz reset');
  const normalize=s=>s.replace(/\s/g,'');
  check(normalize(o('oasis-final').textContent).includes('105875,00')&&o('oasis-drawdown').textContent==='12,50%','OASIS default calculation');
  check(normalize(o('oasis-hold-final').textContent).includes('104000,00')&&o('oasis-hold-drawdown').textContent==='13,64%'&&normalize(o('oasis-delta').textContent).includes('+1875,00')&&normalize(o('oasis-hold-2').textContent).includes('95000,00'),'OASIS hold default and difference');
@@ -413,7 +418,7 @@ async function run(){
  const ot=od.documentElement.dataset.theme;o('theme-toggle').click();check(od.documentElement.dataset.theme!==ot,'OASIS theme toggle');o('theme-toggle').click();
  for(const theme of ['dark','light']){
   ow.clubTheme.apply(theme);
-  for(const width of [320,390,768,1024,1440]){oframe.width=String(width);await tick();check(od.documentElement.scrollWidth<=od.documentElement.clientWidth+2&&od.querySelector('.oasis-table').scrollWidth<=od.querySelector('.oasis-table').clientWidth+2&&contained(o('oasis-scenario').getBoundingClientRect(),o('oasis-form').getBoundingClientRect())&&[...o('oasis-form').querySelectorAll('button')].every(b=>b.getBoundingClientRect().height>=44),'OASIS responsive '+theme+' '+width);}
+  for(const width of [320,390,768,1024,1440]){oframe.width=String(width);await tick();check(od.documentElement.scrollWidth<=od.documentElement.clientWidth+2&&od.querySelector('.oasis-table').scrollWidth<=od.querySelector('.oasis-table').clientWidth+2&&contained(o('oasis-scenario').getBoundingClientRect(),o('oasis-form').getBoundingClientRect())&&[...od.querySelectorAll('#oasis-form button,#oasis-check button')].every(b=>b.getBoundingClientRect().height>=44)&&quiz.scrollWidth<=quiz.clientWidth+2,'OASIS responsive '+theme+' '+width);}
  }
  check(d.querySelector('.universe-card[data-component="oasis"] a[href="oasis/"]')&&od.querySelector('a[href="../#ecosystem"]'),'OASIS navigation');
  const oasisHome=od.querySelector('.wordmark'),oasisHomeLoaded=new Promise(resolve=>oframe.addEventListener('load',resolve,{once:true}));oasisHome.click();await oasisHomeLoaded;
@@ -421,7 +426,7 @@ async function run(){
  oframe.remove();
  const noOasis=document.createElement('iframe');noOasis.title='OASIS no JS';noOasis.setAttribute('sandbox','allow-same-origin');noOasis.hidden=true;
  const noOasisLoaded=new Promise(resolve=>noOasis.addEventListener('load',resolve,{once:true}));noOasis.src='oasis/';document.body.append(noOasis);await noOasisLoaded;
- const nod=noOasis.contentDocument;check(nod.getElementById('oasis-form').hidden&&!nod.getElementById('oasis-result').hidden&&normalize(nod.getElementById('oasis-final').textContent).includes('105875,00')&&normalize(nod.getElementById('oasis-hold-final').textContent).includes('104000,00'),'OASIS static fallback');noOasis.remove();
+ const nod=noOasis.contentDocument;check(nod.getElementById('oasis-check').hidden&&nod.getElementById('oasis-form').hidden&&!nod.getElementById('oasis-result').hidden&&normalize(nod.getElementById('oasis-final').textContent).includes('105875,00')&&normalize(nod.getElementById('oasis-hold-final').textContent).includes('104000,00'),'OASIS static fallback');noOasis.remove();
  check($('project-grid').children.length===6,'project catalog');
 
  // Visual geometry and accessibility invariants at five responsive widths.
