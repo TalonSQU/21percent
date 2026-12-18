@@ -304,3 +304,5 @@ TD-PORTAL-001, TD-PORTAL-002 и TD-PORTAL-003: закрыты по резуль�
 0.2.29 — защищённые activation/rollback callers первого content update; exact same-SHA origin, отдельные approvals, независимый readback. Registry/production unchanged; candidate CI required.
 
 0.2.30 — кандидат публикации подтверждённого итога #236: exact registry/HTML и версия; live stage/activation/owner acceptance отдельно, C02/C04/E03/E04 не считать завершёнными до доказательств.
+
+0.2.31 — авторское портфолио #248, статический блок и проверка публичных репозиториев. Приёмка MAXIMUS 0.2.30 владельцем завершена, РФ без VPN не проверена по решению владельца.
