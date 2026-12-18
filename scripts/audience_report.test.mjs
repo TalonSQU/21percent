@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildReport} from './audience_report.mjs';
+import {buildReport,assertClosedDay} from './audience_report.mjs';
 
 test('UTC windows distinguish missing data from zero',()=>{
   const report=buildReport([{date:'2026-12-18',metrics:{siteVisits:0,botCommands:3}},
@@ -26,4 +26,12 @@ test('reject invalid dates, fields, counts and duplicate days',()=>{
   assert.throws(()=>buildReport([], '2026-02-30'));
   assert.throws(()=>buildReport([{...row,metrics:{botCommands:Number.MAX_SAFE_INTEGER}},
     {date:'2026-12-17',metrics:{botCommands:1}}],'2026-12-18'));
+});
+
+test('CLI cutoff excludes current and future UTC days',()=>{
+ const now=new Date('2026-12-18T00:00:00Z');
+ assert.doesNotThrow(()=>assertClosedDay('2026-12-17',now));
+ assert.throws(()=>assertClosedDay('2026-12-18',now),/REPORT_DAY_NOT_CLOSED/);
+ assert.throws(()=>assertClosedDay('2026-12-19',now),/REPORT_DAY_NOT_CLOSED/);
+ assert.throws(()=>assertClosedDay('2026-12-17',new Date(NaN)),/INVALID_CLOCK/);
 });

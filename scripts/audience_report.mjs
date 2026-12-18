@@ -16,6 +16,12 @@ function exactKeys(object, allowed) {
   return object !== null && typeof object === 'object' && !Array.isArray(object) &&
     Object.keys(object).every(k => allowed.includes(k));
 }
+// A closed UTC day is necessary, but does not guarantee source completeness.
+export function assertClosedDay(end, now = new Date()) {
+  const endMs = dateValue(end);
+  if(!(now instanceof Date) || !Number.isFinite(now.getTime())) throw Error('INVALID_CLOCK');
+  if(endMs >= Math.floor(now.getTime()/DAY)*DAY) throw Error('REPORT_DAY_NOT_CLOSED');
+}
 export function buildReport(rows, end) {
   const endMs = dateValue(end), days = new Map();
   if(!Array.isArray(rows) || rows.length > 10000) throw Error('INVALID_ROWS');
@@ -45,6 +51,7 @@ if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url))
   try {
     const [file,end,...extra]=process.argv.slice(2);
     if(!file || !end || extra.length) throw Error('USAGE: node scripts/audience_report.mjs <private-aggregates.json> <YYYY-MM-DD>');
+    assertClosedDay(end);
     console.log(JSON.stringify(buildReport(JSON.parse(readFileSync(file,'utf8')),end),null,2));
   } catch(error) {
     console.error(error instanceof SyntaxError ? 'INVALID_JSON' : error.message);
