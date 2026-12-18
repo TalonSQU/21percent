@@ -295,6 +295,12 @@ async function run(){
  }
 
  check(progressNext.hidden&&JSON.parse(w.localStorage.getItem('21percent.matrix.progress.v1')).length===practiceCalculators.length,'completed route persisted');
+ const revisit=d.createElement('iframe');revisit.title='MATRIX persistence test';revisit.src='index.html#practice';revisit.style.cssText='position:absolute;width:390px;height:700px;left:-10000px';d.body.append(revisit);
+ try{
+  for(let i=0;i<50&&!revisit.contentDocument?.getElementById('practice-index')?.nextElementSibling?.querySelector('[role="status"]');i++)await tick();
+  const restored=revisit.contentDocument.getElementById('practice-index').nextElementSibling;
+  check(restored.querySelector('[role="status"]').textContent==='Выполнено: '+practiceCalculators.length+' из '+practiceCalculators.length&&restored.querySelector('a').hidden,'MATRIX restored on new visit');
+ }finally{revisit.remove();}
  progressReset.click();check(!progressNext.hidden&&progressStatus.textContent==='Выполнено: 0 из '+practiceCalculators.length&&w.localStorage.getItem('21percent.matrix.progress.v1')===null,'reset route');
  for(const item of practiceCalculators){
   const form=$(item.id+'-form'),fields=[...form.querySelectorAll('input')],exercise=d.querySelector('[data-exercise="'+item.id+'"]'),load=exercise.querySelector('button[data-exercise-values]'),preset=JSON.parse(load.dataset.exerciseValues),details=exercise.querySelector('.exercise-solution');

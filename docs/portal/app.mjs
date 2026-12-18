@@ -236,7 +236,7 @@ bindCalc('scenario-form','scenario-error','scenario-result',()=>{
  const note=r.delta.balance===0?'Итоги равны. Сравните собственные средства и проценты.':(r.delta.balance>0?'Итог Б выше. ':'Итог А выше. ')+'Это не оценка выгодности: взносы и проценты различаются.';
  paintChart('scenario-chart',[['a',r.a.balance],['b',r.b.balance]],rub,note,'neutral');
 });
-// The answer form is independent of the financial calculator and has no storage or network.
+// The answer form is independent of the financial calculator; only completed exercise IDs are stored locally.
 // Clone one trusted static template; never interpret exercise data as HTML.
 function instantiateAnswerForm(attempt){
  let rows;
@@ -264,6 +264,7 @@ function instantiateAnswerForm(attempt){
 let progressStorage;try{progressStorage=window.localStorage;}catch{}
 const practiceProgress=createPracticeProgress(practiceCalculators.map(item=>item.id),progressStorage);
 const progressPanel=el('div',undefined,'scenario-group');
+progressPanel.setAttribute('role','group');progressPanel.setAttribute('aria-label','Учебный прогресс');
 const progressLabel=el('p');progressLabel.setAttribute('role','status');
 const progressNext=el('a','Следующее упражнение','button secondary');
 const progressReset=el('button','Сбросить прогресс','button secondary');progressReset.type='button';
@@ -299,7 +300,7 @@ for(const attempt of document.querySelectorAll('#practice .exercise-attempt')){
   }
   if(invalid.length){report('invalid','Заполните все поля допустимыми числами с точностью до двух знаков после запятой.');invalid[0].focus();return;}
   if(wrong.length)report('retry','Верно: '+(fields.length-wrong.length)+' из '+fields.length+'. Проверьте: '+wrong.join('; ')+'.');
-  else {report('correct','Верно: '+fields.length+' из '+fields.length+'. Все ответы совпали.');practiceProgress.complete(attempt.closest('[data-exercise]').dataset.exercise);showPracticeProgress();}
+  else {report('correct','Верно: '+fields.length+' из '+fields.length+'. Все ответы совпали.');practiceProgress.complete(attempt.closest('[data-exercise]')?.dataset.exercise);showPracticeProgress();}
  });
  if(!form.isConnected)attempt.append(form);
  attempt.hidden=false;
