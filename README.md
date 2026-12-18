@@ -25,7 +25,7 @@
 <tr>
 <td width="50%" valign="top">
 <img src="docs/portal/maximus-icon.webp" alt="" width="58" height="58">
-<br><strong>Помощник клуба</strong><br><code>MAXIMUS</code><br>Единый персонаж: маскот, навигатор по лекциям и Telegram-бот.<br><strong>Частично доступно</strong> — Маскот, зарегистрированный бот и локальный обработчик; запуск Telegram требует проверки.<br><a href="https://talonsqu.github.io/21percent/#mascot">Познакомиться с MAXIMUS ↗</a>
+<br><strong>Помощник клуба</strong><br><code>MAXIMUS</code><br>Единый персонаж: маскот, навигатор по лекциям и Telegram-бот.<br><strong>Частично доступно</strong> — Маскот, облачный Telegram-бот и Mini App доступны; основные сценарии приняты владельцем.<br><a href="https://talonsqu.github.io/21percent/#mascot">Познакомиться с MAXIMUS ↗</a>
 </td>
 <td width="50%" valign="top">
 <img src="docs/portal/ecosystem/arena.svg" alt="" width="58" height="58">
