@@ -36,3 +36,9 @@ scenario.addEventListener('change',update);
 form.addEventListener('reset',e=>requestAnimationFrame(()=>{if(!e.defaultPrevented)update();}));
 setupThemeToggle($('theme-toggle'));
 update();form.hidden=false;document.body.dataset.oasisReady='true';
+
+const quiz=$('oasis-check'),quizStatus=$('oasis-check-status');
+if(quiz&&quizStatus){
+ quiz.addEventListener('submit',event=>{event.preventDefault();const answer=new FormData(quiz).get('answer');quizStatus.textContent=answer==='depends'?'Верно. При 50% риска на траектории роста удержание даёт больший итог, а при колебаниях — ребалансировка. Это условные примеры, не гарантия.':answer==='always'?'Не всегда. Сравните итог на траекториях роста и колебаний при одинаковой доле.':'Выберите ответ.';});
+ quiz.addEventListener('reset',()=>{quizStatus.textContent='';});quiz.hidden=false;
+}
