@@ -3,6 +3,8 @@ import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
+import {assertClosedDay} from './audience_report.mjs';
+
 export function parseTraffic(data) {
   if(!data || !Array.isArray(data.views) || data.views.length>14) throw Error('INVALID_TRAFFIC');
   const seen=new Set();
@@ -15,7 +17,8 @@ export function parseTraffic(data) {
     return {date,metrics:{repositoryViews:row.count}};
   }).sort((a,b)=>a.date.localeCompare(b.date));
 }
-export function readTraffic(run=execFileSync) {
+export function readTraffic(run=execFileSync, end, now=new Date()) {
+  if(end!==undefined) assertClosedDay(end,now);
   let response;
   try {
     response=run('gh',['api','--method','GET','repos/TalonSQU/21percent/traffic/views?per=day'],
@@ -25,12 +28,12 @@ export function readTraffic(run=execFileSync) {
   }
   let data;
   try { data=JSON.parse(response); } catch { throw Error('INVALID_TRAFFIC'); }
-  return parseTraffic(data);
+  return parseTraffic(data).filter(row=>end===undefined || row.date<=end);
 }
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   try {
-    if(process.argv.length!==2) throw Error('USAGE: node scripts/import_github_traffic.mjs');
-    console.log(JSON.stringify(readTraffic(),null,2));
+    if(process.argv.length>3) throw Error('USAGE: node scripts/import_github_traffic.mjs [YYYY-MM-DD]');
+    console.log(JSON.stringify(readTraffic(execFileSync,process.argv[2]),null,2));
   } catch(error) {
     console.error(error.message);
     process.exitCode=1;

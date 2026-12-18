@@ -26,3 +26,10 @@ test('uses a fixed GET and hides CLI errors',()=>{
   assert.throws(()=>readTraffic(()=>{throw Error('secret');}),e=>e.message.startsWith('GITHUB_TRAFFIC_UNAVAILABLE')&&!e.message.includes('secret'));
   assert.throws(()=>readTraffic(()=>'{bad'));
 });
+
+test('optional closed UTC cutoff filters later rows and rejects current day before GET',()=>{
+ const now=new Date('2026-12-18T00:00:00Z');
+ const run=()=>JSON.stringify({views:[{timestamp:'2026-12-17T00:00:00Z',count:4},{timestamp:'2026-12-18T00:00:00Z',count:5}]});
+ assert.deepEqual(readTraffic(run,'2026-12-17',now),[{date:'2026-12-17',metrics:{repositoryViews:4}}]);
+ assert.throws(()=>readTraffic(()=>assert.fail('GET'),'2026-12-18',now),/REPORT_DAY_NOT_CLOSED/);
+});
