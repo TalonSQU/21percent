@@ -13,11 +13,11 @@ export function createPracticeProgress(ids,storage){
   }catch{persistent=false;}
  };
  refresh();
- const save=()=>{try{storage?.setItem(progressKey,JSON.stringify(ids.filter(id=>completed.has(id))));}catch{persistent=false;}};
+ const save=()=>{if(!persistent)return;try{storage?.setItem(progressKey,JSON.stringify(ids.filter(id=>completed.has(id))));}catch{persistent=false;}};
  return {
   refresh,
   snapshot:()=>({count:completed.size,total:ids.length,next:ids.find(id=>!completed.has(id))??null}),
   complete(id){if(!allowed.has(id))return false;refresh();if(completed.has(id))return false;completed.add(id);save();return true;},
-  reset(){completed.clear();try{storage?.removeItem(progressKey);}catch{persistent=false;}}
+  reset(){completed.clear();if(!persistent)return;try{storage?.removeItem(progressKey);}catch{persistent=false;}}
  };
 }
