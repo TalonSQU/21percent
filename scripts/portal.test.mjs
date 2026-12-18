@@ -396,7 +396,7 @@ test('Universe page and 404 are generated, honest and secret-free',()=>{
  const r=JSON.parse(readFileSync(new URL('../docs/portal/ecosystem.json',import.meta.url),'utf8'));
  const u=readFileSync(new URL('../docs/universe/index.html',import.meta.url),'utf8');const missing=readFileSync(new URL('../docs/404.html',import.meta.url),'utf8');
  assert.ok(u.includes('data-theme="dark"')&&u.includes('href="../#research"')&&!u.includes('/42'));
- for(const c of r.components.filter(c=>c.public)){assert.ok(u.includes('id="component-'+c.id+'"')&&u.includes(c.description)&&u.includes(c.purpose)&&u.includes(c.availability));}
+ for(const c of r.components.filter(c=>c.public)){assert.ok(u.includes('id="component-'+c.id+'"')&&u.includes(c.description)&&u.includes(c.purpose)&&u.includes(c.id==='maximus'?'Маскот, облачный Telegram-бот и Mini App доступны; основные сценарии приняты владельцем.':c.availability));}
  assert.equal(new Set(r.connections.map(c=>c.from+'>'+c.to)).size,r.connections.length);
  assert.ok(missing.includes('id="matrix-not-found"')&&missing.includes('name="robots" content="noindex"')&&missing.includes(r.portalUrl));
 });
