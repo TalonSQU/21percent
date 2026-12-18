@@ -28,3 +28,16 @@ test('MATRIX retains in-memory progress after failed write',()=>{
  const p=createPracticeProgress(['a','b'],{getItem:()=>null,setItem(){throw Error()}});
  p.complete('a');p.complete('b');p.refresh();assert.equal(p.snapshot().count,2);
 });
+
+test('MATRIX degraded instance never overwrites recovered storage',()=>{
+ for(const failure of ['read','write','reset']){
+  const map=new Map();let blocked=false;
+  const storage={getItem:k=>{if(blocked&&failure==='read')throw Error();return map.get(k);},setItem:(k,v)=>{if(blocked&&failure==='write')throw Error();map.set(k,v);},removeItem:k=>{if(blocked&&failure==='reset')throw Error();map.delete(k);}};
+  const a=createPracticeProgress(['a','b','c'],storage);
+  blocked=true;if(failure==='reset')a.reset();else a.complete('a');blocked=false;
+  const b=createPracticeProgress(['a','b','c'],storage);b.complete('b');
+  a.complete('c');a.refresh();a.reset();
+  assert.equal(a.snapshot().count,0);assert.equal(map.get(progressKey),'["b"]');
+  const fresh=createPracticeProgress(['a','b','c'],storage);assert.equal(fresh.snapshot().count,1);fresh.complete('c');assert.equal(map.get(progressKey),'["b","c"]');
+ }
+});
