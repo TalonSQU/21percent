@@ -16,3 +16,15 @@ test('MATRIX progress tolerates malformed and unavailable storage',()=>{
  const p=createPracticeProgress(['real'],{getItem(){throw Error()},setItem(){throw Error()},removeItem(){throw Error()}});
  assert.equal(p.complete('real'),true);assert.equal(p.snapshot().count,1);p.reset();assert.equal(p.snapshot().count,0);
 });
+
+test('MATRIX sequential writes and reset across two instances',()=>{
+ const map=new Map();const storage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ const a=createPracticeProgress(['real','reserve'],storage),b=createPracticeProgress(['real','reserve'],storage);
+ a.complete('real');b.complete('reserve');a.refresh();assert.equal(a.snapshot().count,2);
+ b.reset();a.refresh();assert.equal(a.snapshot().count,0);
+ a.complete('real');assert.equal(b.complete('real'),false);assert.equal(b.snapshot().count,1);
+});
+test('MATRIX retains in-memory progress after failed write',()=>{
+ const p=createPracticeProgress(['a','b'],{getItem:()=>null,setItem(){throw Error()}});
+ p.complete('a');p.complete('b');p.refresh();assert.equal(p.snapshot().count,2);
+});

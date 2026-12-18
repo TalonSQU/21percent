@@ -300,6 +300,14 @@ async function run(){
   for(let i=0;i<50&&!revisit.contentDocument?.getElementById('practice-index')?.nextElementSibling?.querySelector('[role="status"]');i++)await tick();
   const restored=revisit.contentDocument.getElementById('practice-index').nextElementSibling;
   check(restored.querySelector('[role="status"]').textContent==='Выполнено: '+practiceCalculators.length+' из '+practiceCalculators.length&&restored.querySelector('a').hidden,'MATRIX restored on new visit');
+  progressReset.click();
+  for(let i=0;i<50&&restored.querySelector('[role="status"]').textContent!=='Выполнено: 0 из '+practiceCalculators.length;i++)await tick();
+  check(restored.querySelector('[role="status"]').textContent==='Выполнено: 0 из '+practiceCalculators.length,'MATRIX cross-window reset');
+  const completeIn=(doc,id)=>{const form=doc.querySelector('[data-exercise="'+id+'"] .exercise-attempt form');for(const field of form.querySelectorAll('input'))field.value=field.dataset.expected;form.requestSubmit();};
+  completeIn(d,practiceCalculators[0].id);
+  completeIn(revisit.contentDocument,practiceCalculators[1].id);
+  for(let i=0;i<50&&progressStatus.textContent!=='Выполнено: 2 из '+practiceCalculators.length;i++)await tick();
+  check(progressStatus.textContent==='Выполнено: 2 из '+practiceCalculators.length&&restored.querySelector('[role="status"]').textContent===progressStatus.textContent,'MATRIX cross-window sequential completion');
  }finally{revisit.remove();}
  progressReset.click();check(!progressNext.hidden&&progressStatus.textContent==='Выполнено: 0 из '+practiceCalculators.length&&w.localStorage.getItem('21percent.matrix.progress.v1')===null,'reset route');
  for(const item of practiceCalculators){
