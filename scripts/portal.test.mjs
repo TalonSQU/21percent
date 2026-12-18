@@ -1,3 +1,4 @@
+import './practice-progress.test.mjs';
 import {brandIcons,iconPath,iconSvg} from '../docs/portal/brand-icons.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
