@@ -414,8 +414,6 @@ async function run(){
  quiz.querySelector('[value="depends"]').click();quiz.requestSubmit();check(quizStatus.textContent.startsWith('Верно.'),'OASIS quiz correct');
  quiz.reset();check(!quiz.querySelector(':checked')&&!quizStatus.textContent,'OASIS quiz reset');
  const normalize=s=>s.replace(/\s/g,'');
-
- const normalize=s=>s.replace(/\s/g,'');
  check(normalize(o('oasis-final').textContent).includes('105875,00')&&o('oasis-drawdown').textContent==='12,50%','OASIS default calculation');
  check(normalize(o('oasis-hold-final').textContent).includes('104000,00')&&o('oasis-hold-drawdown').textContent==='13,64%'&&normalize(o('oasis-delta').textContent).includes('+1875,00')&&normalize(o('oasis-hold-2').textContent).includes('95000,00'),'OASIS hold default and difference');
  for(const [v,total,dd] of [[0,'100000,00','0,00%'],[100,'108000,00','25,00%']]){
