@@ -68,7 +68,7 @@ jobs:
           node scripts/build_maximus.mjs --check
           node --test scripts/portal.test.mjs scripts/ruble.test.mjs scripts/maximus.test.mjs scripts/event_draft.test.mjs scripts/event_schedule.test.mjs scripts/event_outcome.test.mjs scripts/event_outcome_publication.test.mjs scripts/event_outcome_refresh.test.mjs scripts/event_lifecycle.test.mjs scripts/maximus_webhook.test.mjs scripts/maximus_telegram_readiness.test.mjs
           node scripts/build_research_catalog.mjs --check
-          node --test scripts/author_projects.test.mjs
+          node --test scripts/author_projects.test.mjs scripts/audience_report.test.mjs
           node scripts/build_author_projects.mjs --check
       - name: Verify changed author portfolio public repositories
         env:
