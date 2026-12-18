@@ -1,4 +1,4 @@
-import {createPracticeProgress} from './practice-progress.mjs';
+import {createPracticeProgress,progressKey} from './practice-progress.mjs';
 import {setupThemeToggle} from './theme-controls.mjs';
 import {VERSION,BASE,resources,projects,categoryNames,selectResources,researchPublications,recentResearch,practiceCalculators,calculatorHref,calculatorCountLabel,selectUpcomingEvent} from './content.mjs?v=0.2.37';
 import {realReturn,reserveCalc,compoundSavings,compareDeposit,annuityLoan,financialGoal,compareSavingsScenarios,checkExerciseAnswer} from './calculations.mjs';
@@ -265,7 +265,7 @@ let progressStorage;try{progressStorage=window.localStorage;}catch{}
 const practiceProgress=createPracticeProgress(practiceCalculators.map(item=>item.id),progressStorage);
 const progressPanel=el('div',undefined,'scenario-group');
 progressPanel.setAttribute('role','group');progressPanel.setAttribute('aria-label','Учебный прогресс');
-const progressLabel=el('p');progressLabel.setAttribute('role','status');
+const progressLabel=el('p');progressLabel.setAttribute('role','status');progressLabel.setAttribute('aria-atomic','true');
 const progressNext=el('a','Следующее упражнение','button secondary');
 const progressReset=el('button','Сбросить прогресс','button secondary');progressReset.type='button';
 function showPracticeProgress(){
@@ -275,6 +275,7 @@ function showPracticeProgress(){
  if(state.next)progressNext.href='#'+state.next+'-title';else progressNext.removeAttribute('href');
 }
 progressReset.addEventListener('click',()=>{practiceProgress.reset();showPracticeProgress();});
+window.addEventListener('storage',event=>{if(event.storageArea===progressStorage&&(event.key===progressKey||event.key===null)){practiceProgress.refresh();showPracticeProgress();}});
 progressPanel.append(progressLabel,progressNext,progressReset);
 $('practice-index').after(progressPanel);showPracticeProgress();
 for(const attempt of document.querySelectorAll('#practice .exercise-attempt')){
