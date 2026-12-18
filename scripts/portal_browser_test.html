@@ -268,9 +268,12 @@ async function run(){
  w.clubTheme.apply(communityTheme);frame.width=communityWidth;await tick();
  await go('practice');
  const practiceLinks=[...$('practice-index').querySelectorAll('a')];check(practiceLinks.length===practiceCalculators.length,'practice menu count');
+ const progress=$('practice-index').nextElementSibling,progressStatus=progress.querySelector('[role="status"]'),progressNext=progress.querySelector('a'),progressReset=progress.querySelector('button');
+ progressReset.click();check(progressStatus.textContent==='Выполнено: 0 из '+practiceCalculators.length&&progressNext.hash===calculatorHref(practiceCalculators[0]),'initial MATRIX progress');
  const oldScroll=d.documentElement.style.scrollBehavior;d.documentElement.style.scrollBehavior='auto';
  for(const item of practiceCalculators){
   const exercise=d.querySelector('[data-exercise="'+item.id+'"]'),attempt=exercise.querySelector('.exercise-attempt'),form=attempt.querySelector('form'),fields=[...form.querySelectorAll('input')],status=form.querySelector('[role="status"]'),solution=exercise.querySelector('.exercise-solution');
+  const beforeProgress=progressStatus.textContent;
   const untouched=practiceCalculators.map(x=>[x.id,[...$(x.id+'-form').querySelectorAll('input')].map(n=>n.value).join('|')]);
   check(!attempt.hidden&&!attempt.open&&!solution.open,'answer entry starts collapsed '+item.id);
   const rows=JSON.parse(attempt.dataset.answers);
@@ -280,13 +283,19 @@ async function run(){
   for(const field of fields)field.value=field.dataset.expected;
   fields[0].value=String(Number(fields[0].dataset.expected)+1);
   form.requestSubmit();check(status.dataset.state==='retry'&&status.textContent.includes('Верно: '+(fields.length-1)+' из '+fields.length)&&!solution.open,'incorrect answer feedback '+item.id);
+  check(progressStatus.textContent===beforeProgress,'wrong answer does not advance progress');
   fields[0].value=fields[0].dataset.expected;fields[0].dispatchEvent(new w.Event('input',{bubbles:true}));check(status.dataset.state==='ready'&&!status.textContent,'editing clears feedback '+item.id);
   form.requestSubmit();check(status.dataset.state==='correct'&&!solution.open&&fields.every(f=>!f.hasAttribute('aria-invalid')),'correct answer feedback '+item.id);
+  const completed=practiceCalculators.indexOf(item)+1;
+  check(progressStatus.textContent==='Выполнено: '+completed+' из '+practiceCalculators.length,'correct answer advances progress');
+  form.requestSubmit();check(progressStatus.textContent==='Выполнено: '+completed+' из '+practiceCalculators.length,'duplicate answer does not advance progress');
   check(untouched.every(([id,values])=>[...$(id+'-form').querySelectorAll('input')].map(n=>n.value).join('|')===values),'answer does not touch calculators '+item.id);
   form.reset();check(fields.every(f=>f.value==='')&&status.dataset.state==='ready'&&!status.textContent,'clear answers '+item.id);
   attempt.querySelector('summary').click();
  }
 
+ check(progressNext.hidden&&JSON.parse(w.localStorage.getItem('21percent.matrix.progress.v1')).length===practiceCalculators.length,'completed route persisted');
+ progressReset.click();check(!progressNext.hidden&&progressStatus.textContent==='Выполнено: 0 из '+practiceCalculators.length&&w.localStorage.getItem('21percent.matrix.progress.v1')===null,'reset route');
  for(const item of practiceCalculators){
   const form=$(item.id+'-form'),fields=[...form.querySelectorAll('input')],exercise=d.querySelector('[data-exercise="'+item.id+'"]'),load=exercise.querySelector('button[data-exercise-values]'),preset=JSON.parse(load.dataset.exerciseValues),details=exercise.querySelector('.exercise-solution');
   const otherValues=practiceCalculators.filter(x=>x.id!==item.id).map(x=>[x.id,[...$(x.id+'-form').querySelectorAll('input')].map(n=>n.value).join('|')]);
