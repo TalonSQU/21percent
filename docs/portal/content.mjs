@@ -1,6 +1,6 @@
-export const VERSION = '0.2.42';
+export const VERSION = '0.2.43';
 export const BASE = 'https://github.com/TalonSQU/21percent/blob/main/';
-import {researchPublications} from './publications.mjs?v=0.2.42';
+import {researchPublications} from './publications.mjs?v=0.2.43';
 export {researchPublications};
 export {resolveEventSchedule,selectUpcomingEvent} from './event-schedule.mjs';
 export function recentResearch(limit=3, publications=researchPublications){

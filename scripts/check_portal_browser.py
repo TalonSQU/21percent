@@ -111,6 +111,26 @@ with tempfile.TemporaryDirectory() as tmp:
                 dev.evaluate("localStorage.removeItem('21percent.theme'); true")
                 open_theme("dark")
                 print("PASS: dark default, saved light and dark themes after navigation; invalid value fallback", flush=True)
+                # Fail only the MATRIX storage key; keep theme and unrelated keys intact.
+                for theme in ("dark", "light"):
+                    dev.evaluate("localStorage.setItem('21percent.theme',"+json.dumps(theme)+"); true")
+                    for operation in ("getItem", "setItem", "removeItem"):
+                        source = """(() => {const op=OP;const original=Storage.prototype[op];Storage.prototype[op]=function(key,...args){if(key==='21percent.matrix.progress.v1')throw new Error('synthetic MATRIX storage failure');return original.call(this,key,...args);};})()""".replace("OP",json.dumps(operation))
+                        script = dev.call("Page.addScriptToEvaluateOnNewDocument", source=source)
+                        try:
+                            open_theme(theme,"practice")
+                            wait_for("document.querySelector('[aria-label=\"Учебный прогресс\"] [role=status]') !== null", "MATRIX progress ready")
+                            if operation == "setItem":
+                                dev.evaluate("""(() => {const f=document.querySelector('#practice .exercise-attempt form');for(const i of f.querySelectorAll('input[data-expected]'))i.value=i.dataset.expected;f.dispatchEvent(new Event('submit',{cancelable:true}));return true;})()""")
+                            elif operation == "removeItem":
+                                dev.evaluate("document.querySelector('[aria-label=\"Учебный прогресс\"] button').click(); true")
+                            wait_for("document.querySelector('[aria-label=\"Учебный прогресс\"] [role=status]').textContent.includes('Изменения только на этой странице')", "MATRIX temporary progress "+operation+" "+theme)
+                        finally:
+                            dev.call("Page.removeScriptToEvaluateOnNewDocument", identifier=script["identifier"])
+                open_theme("light")
+                dev.evaluate("localStorage.removeItem('21percent.theme'); true")
+                open_theme("dark")
+                print("PASS: MATRIX temporary storage notice in both themes", flush=True)
                 # Same URL emitted by the Telegram WebApp button, including a
                 # synthetic Telegram launch fragment. Never use real initData.
                 for suffix in ("?view=feed", "?view=feed#tgWebAppData=synthetic-fixture"):
