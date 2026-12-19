@@ -878,3 +878,12 @@ test('Financial goal: exact whole-year zero-contribution boundary',()=>{
  assert.equal(financialGoal(156.26,100,25,24).monthly,.01);
  assert.equal(financialGoal(1.13,1,13,12).balance,1.13);
 });
+
+test('Platform journey connects real public modules without JavaScript',()=>{
+ const home=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8');
+ const oasis=readFileSync(new URL('../docs/oasis/index.html',import.meta.url),'utf8');
+ for(const [html,id,href] of [[home,'journey-research','#practice'],[home,'journey-practice','oasis/'],[oasis,'journey-oasis','../#community']]){
+  const block=html.split('id="'+id+'"')[1]?.split('</nav>')[0];assert.ok(block?.includes('href="'+href+'"'));
+ }
+ assert.ok(home.includes('id="community"'));assert.ok(home.includes('id="practice"'));
+});
