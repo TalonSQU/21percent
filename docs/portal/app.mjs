@@ -1,6 +1,6 @@
-import {createPracticeProgress,progressKey} from './practice-progress.mjs';
+import {createPracticeProgress,progressKey} from './practice-progress.mjs?v=0.2.43';
 import {setupThemeToggle} from './theme-controls.mjs';
-import {VERSION,BASE,resources,projects,categoryNames,selectResources,researchPublications,recentResearch,practiceCalculators,calculatorHref,calculatorCountLabel,selectUpcomingEvent} from './content.mjs?v=0.2.42';
+import {VERSION,BASE,resources,projects,categoryNames,selectResources,researchPublications,recentResearch,practiceCalculators,calculatorHref,calculatorCountLabel,selectUpcomingEvent} from './content.mjs?v=0.2.43';
 import {realReturn,reserveCalc,compoundSavings,compareDeposit,annuityLoan,financialGoal,compareSavingsScenarios,checkExerciseAnswer} from './calculations.mjs';
 import {iconPath} from './icon-paths.mjs';
 // A Telegram WebView may supply its own fragment on launch. Use a single
@@ -270,7 +270,7 @@ const progressNext=el('a','Следующее упражнение','button seco
 const progressReset=el('button','Сбросить прогресс','button secondary');progressReset.type='button';
 function showPracticeProgress(){
  const state=practiceProgress.snapshot();
- progressLabel.textContent='Выполнено: '+state.count+' из '+state.total;
+ progressLabel.textContent='Выполнено: '+state.count+' из '+state.total+(state.persistent===false?'. Изменения только на этой странице: ранее сохранённый прогресс может вернуться после перезагрузки.':'');
  progressNext.hidden=!state.next;
  if(state.next)progressNext.href='#'+state.next+'-title';else progressNext.removeAttribute('href');
 }

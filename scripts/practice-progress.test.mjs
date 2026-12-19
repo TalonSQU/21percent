@@ -4,10 +4,10 @@ import {createPracticeProgress,progressKey} from '../docs/portal/practice-progre
 test('MATRIX progress persists only allowed IDs, counts once and resets its own key',()=>{
  const map=new Map([['theme','dark']]);const storage={getItem:k=>map.get(k),setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
  const p=createPracticeProgress(['real','reserve'],storage);
- assert.deepEqual(p.snapshot(),{count:0,total:2,next:'real'});
+ assert.deepEqual(p.snapshot(),{count:0,total:2,next:'real',persistent:true});
  assert.equal(p.complete('unknown'),false);assert.equal(p.complete('real'),true);assert.equal(p.complete('real'),false);
  assert.equal(map.get(progressKey),'["real"]');
- const q=createPracticeProgress(['real','reserve'],storage);assert.deepEqual(q.snapshot(),{count:1,total:2,next:'reserve'});
+ const q=createPracticeProgress(['real','reserve'],storage);assert.deepEqual(q.snapshot(),{count:1,total:2,next:'reserve',persistent:true});
  q.complete('reserve');assert.equal(q.snapshot().next,null);q.reset();assert.equal(map.has(progressKey),false);assert.equal(map.get('theme'),'dark');
 });
 test('MATRIX progress tolerates malformed and unavailable storage',()=>{
@@ -39,5 +39,15 @@ test('MATRIX degraded instance never overwrites recovered storage',()=>{
   a.complete('c');a.refresh();a.reset();
   assert.equal(a.snapshot().count,0);assert.equal(map.get(progressKey),'["b"]');
   const fresh=createPracticeProgress(['a','b','c'],storage);assert.equal(fresh.snapshot().count,1);fresh.complete('c');assert.equal(map.get(progressKey),'["b","c"]');
+ }
+});
+
+test('MATRIX reports temporary storage after each failure',()=>{
+ assert.equal(createPracticeProgress(['a']).snapshot().persistent,false);
+ for(const failure of ['read','write','reset']){
+  const storage={getItem(){if(failure==='read')throw Error();return null;},setItem(){if(failure==='write')throw Error();},removeItem(){if(failure==='reset')throw Error();}};
+  const p=createPracticeProgress(['a'],storage);
+  if(failure==='reset')p.reset();else p.complete('a');
+  assert.equal(p.snapshot().persistent,false);
  }
 });
