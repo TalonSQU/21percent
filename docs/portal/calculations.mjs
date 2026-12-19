@@ -41,6 +41,19 @@ export function annuityLoan(principal,annual,months){
  return {payment,total,interest,firstInterest,firstPrincipal:Math.max(0,payment-firstInterest)};
 }
 
+// Exact decimal annual factor for whole-year zero-contribution boundary.
+// Interpret the rate as its canonical decimal input, not its binary expansion.
+function annualGoalReached(goalCents,initialCents,annual,years){
+ const [mantissa,exponent='0']=String(annual).split('e');
+ const [whole,fraction='']=mantissa.split('.');
+ const scale=fraction.length-Number(exponent);
+ let numerator=BigInt(whole+fraction),denominator=100n;
+ if(scale>=0)denominator*=10n**BigInt(scale);
+ else numerator*=10n**BigInt(-scale);
+ const power=BigInt(years);
+ return BigInt(initialCents)*(denominator+numerator)**power>=BigInt(goalCents)*denominator**power;
+}
+
 // Effective annual rate; contributions at month end, rounded up to kopecks.
 export function financialGoal(goal,initial,annual,months){
  safe(finite(goal,.01,1e8)&&finite(initial,0,1e8)&&finite(annual,0,30)&&Number.isInteger(months)&&finite(months,1,360));
@@ -52,9 +65,14 @@ export function financialGoal(goal,initial,annual,months){
  const growth=Math.expm1(months*logMonthly),rate=Math.expm1(logMonthly);
  const factor=rate===0?months:growth/rate;
  const grownInitialCents=initialCents*(1+growth);
- const monthlyCents=rate===0?withoutCents:Math.min(withoutCents,Math.ceil(Math.max(0,(goalCents-grownInitialCents)/factor)));
+ let monthlyCents=rate===0?withoutCents:Math.min(withoutCents,Math.ceil(Math.max(0,(goalCents-grownInitialCents)/factor)));
+ // At a whole-year boundary, compare exact rational values before rounding.
+ if(months%12===0&&monthlyCents<=1){
+  const reached=annualGoalReached(goalCents,initialCents,annual,months/12);
+  monthlyCents=reached?0:Math.max(1,monthlyCents);
+ }
  const monthly=monthlyCents/100,withoutInterest=withoutCents/100;
- const contributed=(initialCents+monthlyCents*months)/100,balance=(grownInitialCents+monthlyCents*factor)/100;
+ const contributed=(initialCents+monthlyCents*months)/100,balance=Math.max(monthlyCents===0&&months%12===0?goalCents:0,grownInitialCents+monthlyCents*factor)/100;
  return {monthly,withoutInterest,contributed,balance,interest:Math.max(0,balance-contributed)};
 }
 

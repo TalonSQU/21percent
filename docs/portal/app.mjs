@@ -1,7 +1,7 @@
-import {createPracticeProgress,progressKey} from './practice-progress.mjs?v=0.2.43';
+import {createPracticeProgress,progressKey} from './practice-progress.mjs?v=0.2.44';
 import {setupThemeToggle} from './theme-controls.mjs';
-import {VERSION,BASE,resources,projects,categoryNames,selectResources,researchPublications,recentResearch,practiceCalculators,calculatorHref,calculatorCountLabel,selectUpcomingEvent} from './content.mjs?v=0.2.43';
-import {realReturn,reserveCalc,compoundSavings,compareDeposit,annuityLoan,financialGoal,compareSavingsScenarios,checkExerciseAnswer} from './calculations.mjs';
+import {VERSION,BASE,resources,projects,categoryNames,selectResources,researchPublications,recentResearch,practiceCalculators,calculatorHref,calculatorCountLabel,selectUpcomingEvent} from './content.mjs?v=0.2.44';
+import {realReturn,reserveCalc,compoundSavings,compareDeposit,annuityLoan,financialGoal,compareSavingsScenarios,checkExerciseAnswer} from './calculations.mjs?v=0.2.44';
 import {iconPath} from './icon-paths.mjs';
 // A Telegram WebView may supply its own fragment on launch. Use a single
 // allowlisted query entrypoint, then consume it with a real same-origin
